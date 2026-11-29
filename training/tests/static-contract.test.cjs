@@ -28,6 +28,8 @@ assert.equal(manifest.start_url, './');
 assert.equal(manifest.id, './');
 assert.equal(manifest.display, 'standalone');
 assert.ok(manifest.icons.every(i => fs.existsSync(path.join(root, i.src))));
+assert.ok(manifest.description && manifest.description.length > 0, 'manifest description');
+assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.some(s => s.url === './iq.html'), 'manifest shortcuts must link IQ');
 assert.match(read('iq.html'), /const categories=/);
 const render = read('render-training.yaml');
 assert.match(render, /runtime:\s*static/);
