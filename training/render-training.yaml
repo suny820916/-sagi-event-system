@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: sagi-training-football-iq
+    runtime: static
+    branch: training-v1
+    rootDir: training
+    buildCommand: "true"
+    staticPublishPath: .
+    headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache, no-store, must-revalidate
+      - path: /manifest.webmanifest
+        name: Cache-Control
+        value: no-cache, must-revalidate
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache, must-revalidate
+      - path: /iq.html
+        name: Cache-Control
+        value: no-cache, must-revalidate
