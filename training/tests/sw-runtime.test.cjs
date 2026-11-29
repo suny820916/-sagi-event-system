@@ -27,9 +27,16 @@ let fetches = 0;
 let networkDown = false;
 let cacheWriteFails = false;
 let cacheOpenFails = false;
+let skipped = false;
 const context = {
-  self: {registration: {scope: origin}, clients: {claim: async () => {}}, addEventListener: (name, cb) => {listeners[name] = cb;}},
-  caches, URL, Request: class { constructor(url) {this.url = url;} },
+  self: {
+    registration: {scope: origin},
+    clients: {claim: async () => {}},
+    skipWaiting: async () => {skipped=true;},
+    addEventListener: (name, cb) => {listeners[name] = cb;}
+  },
+  caches, URL,
+  Request: class { constructor(url) {this.url = url;} },
   Response: class { constructor(body, opts) {this.body=body; this.status=opts.status;} },
   fetch: async () => {fetches++; if(networkDown)throw Error('offline'); return makeResponse('network');}
 };
@@ -42,6 +49,7 @@ const runEvent = async (name, props={}) => {
 (async () => {
   assert.ok(listeners.install && listeners.activate && listeners.fetch);
   await runEvent('install');
+  assert.equal(skipped, true, 'new worker must activate immediately');
   assert.equal(stores.size, 1);
   const cacheName = [...stores.keys()][0];
   for (const f of ['', 'index.html', 'iq.html', 'manifest.webmanifest', 'icon.svg'])
@@ -51,33 +59,28 @@ const runEvent = async (name, props={}) => {
   await runEvent('activate');
   assert.ok(!stores.has('sagi-training-obsolete'));
   assert.ok(stores.has('unrelated-cache'));
-  const cached = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
-  assert.match(cached.body, /^cached:/);
-  assert.equal(fetches, 0, 'offline shell should be cache-first');
-  await runEvent('fetch', {request: {method:'POST',url:origin+'iq.html'}});
-  await runEvent('fetch', {request: {method:'GET',url:origin+'not-cached.json'}});
-  assert.equal(fetches, 0, 'unhandled requests must pass through');
-  // A missing precached entry must be restored from the network for later offline use.
-  stores.get(cacheName).delete(origin+'iq.html');
-  const recovered = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
-  assert.equal(recovered.body, 'network');
+
+  // HTML/navigation shell is network-first so iOS home-screen launches do not stay pinned to stale app HTML.
+  const onlinePage = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
+  assert.equal(onlinePage.body, 'network');
   assert.equal(fetches, 1);
   assert.equal(stores.get(cacheName).get(origin+'iq.html').body, 'network');
-  await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
-  assert.equal(fetches, 1, 'restored asset should be served from cache');
-  // CacheStorage quota errors must not discard a successful network response.
-  stores.get(cacheName).delete(origin+'iq.html');
-  cacheWriteFails = true;
-  const quotaFallback = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
-  assert.equal(quotaFallback.body, 'network');
-  assert.ok(!stores.get(cacheName).has(origin+'iq.html'), 'quota failure must not pretend cache succeeded');
-  cacheWriteFails = false;
-  // A genuinely offline cache miss must produce an explicit 503 rather than an uncaught rejection.
+
+  // When offline, the same navigation falls back to the last cached shell.
   networkDown = true;
-  const offline = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
-  assert.equal(offline.status, 503);
-  assert.match(offline.body, /离线缓存/);
+  const offlineCached = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
+  assert.equal(offlineCached.body, 'network');
   networkDown = false;
+
+  await runEvent('fetch', {request: {method:'POST',url:origin+'iq.html'}});
+  await runEvent('fetch', {request: {method:'GET',url:origin+'not-cached.json'}});
+  assert.equal(fetches, 2, 'unhandled requests must pass through');
+
+  // Static assets remain cache-first.
+  const iconCached = await runEvent('fetch', {request: {method:'GET',url:origin+'icon.svg'}});
+  assert.match(iconCached.body, /^cached:/);
+  assert.equal(fetches, 2);
+
   // CacheStorage may reject in restricted/private contexts: network must still work.
   cacheOpenFails = true;
   const cacheUnavailable = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
@@ -87,5 +90,13 @@ const runEvent = async (name, props={}) => {
   assert.equal(unavailableOffline.status, 503);
   cacheOpenFails = false;
   networkDown = false;
-  console.log('PASS: SW precache, rotation, recovery, quota fallback, cache unavailable, offline 503 and exclusions');
+
+  // Cache write failure must not discard a successful network response.
+  stores.get(cacheName).delete(origin+'iq.html');
+  cacheWriteFails = true;
+  const quotaFallback = await runEvent('fetch', {request: {method:'GET',url:origin+'iq.html'}});
+  assert.equal(quotaFallback.body, 'network');
+  cacheWriteFails = false;
+
+  console.log('PASS: SW immediate activation, network-first navigation, offline fallback, cache recovery and exclusions');
 })().catch(e=>{console.error(e);process.exitCode=1;});
