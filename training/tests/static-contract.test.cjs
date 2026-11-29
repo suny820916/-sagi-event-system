@@ -35,4 +35,15 @@ assert.match(render, /branch:\s*training-v1/);
 assert.match(render, /rootDir:\s*training/);
 assert.match(render, /staticPublishPath:\s*\./);
 assert.match(read('index.html'), /function validBackup\(/);
-console.log('PASS: static shell, offline assets, PWA manifest and backup hooks');
+// iPhone home-screen icon: a real 180x180 PNG apple-touch-icon linked on every page, listed in the manifest and precached.
+const icon = fs.readFileSync(path.join(root, 'apple-touch-icon.png'));
+assert.deepEqual([...icon.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'apple-touch-icon must be a valid PNG');
+assert.equal(icon.readUInt32BE(16), 180, 'apple-touch-icon must be 180px wide');
+assert.equal(icon.readUInt32BE(20), 180, 'apple-touch-icon must be 180px tall');
+assert.ok(manifest.icons.some(i => i.src === 'apple-touch-icon.png' && i.type === 'image/png'), 'manifest must list the PNG icon');
+assert.ok(cached.includes('apple-touch-icon.png'), 'apple-touch-icon must be precached for offline');
+for (const file of ['index.html', 'iq.html'])
+  assert.match(read(file), /<link rel="apple-touch-icon" href="apple-touch-icon\.png">/, 'apple-touch-icon link missing: ' + file);
+// PWA manifest must be served with a JSON MIME so installability checks pass.
+assert.match(render, /application\/manifest\+json/);
+console.log('PASS: static shell, offline assets, PWA manifest, PNG home-screen icon, manifest MIME and backup hooks');

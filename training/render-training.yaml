@@ -19,3 +19,12 @@ services:
       - path: /iq.html
         name: Cache-Control
         value: no-cache, must-revalidate
+      - path: /manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json
+      - path: /sw.js
+        name: Content-Type
+        value: application/javascript; charset=utf-8
+      - path: /apple-touch-icon.png
+        name: Content-Type
+        value: image/png

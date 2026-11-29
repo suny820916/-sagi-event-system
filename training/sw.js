@@ -1,5 +1,5 @@
-const CACHE='sagi-training-11-r4';
-const FILES=['./','./index.html','./iq.html','./manifest.webmanifest','./icon.svg'];
+const CACHE='sagi-training-11-r5';
+const FILES=['./','./index.html','./iq.html','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png'];
 const url=f=>new URL(f,self.registration.scope).href;
 const NAV=new Set([url('./'),url('./index.html'),url('./iq.html')]);
 const offline=()=>new Response('离线缓存尚不可用，请联网后重试',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});
