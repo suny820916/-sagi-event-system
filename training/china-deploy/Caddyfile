@@ -1,0 +1,26 @@
+# SAGI TRAINING / FOOTBALL IQ — China static site (Caddy).
+# Merge this site block into the existing Caddyfile (e.g. sagi-local-china-caddy),
+# or run it as the Caddy config on the domestic server. Caddy auto-provisions HTTPS.
+# Serve the training/ folder contents at /srv/training (see deploy.sh).
+training.sagisports.cn {
+	encode zstd gzip
+	root * /srv/training
+	file_server
+
+	# Correct PWA MIME types (match the Render deployment).
+	@manifest path /manifest.webmanifest
+	header @manifest Content-Type application/manifest+json
+	@sw path /sw.js
+	header @sw Content-Type "application/javascript; charset=utf-8"
+	@icon path /apple-touch-icon.png
+	header @icon Content-Type image/png
+
+	# Never stale-cache the app shell or service worker.
+	@nocache path /sw.js /manifest.webmanifest /index.html /iq.html
+	header @nocache Cache-Control "no-cache, must-revalidate"
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}
