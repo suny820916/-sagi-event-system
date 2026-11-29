@@ -17,12 +17,15 @@ for (const html of ['index.html', 'iq.html']) {
   const page = read(html);
   assert.match(page, /<meta name="viewport"/);
   assert.match(page, /manifest\.webmanifest/);
+  assert.match(page, /apple-mobile-web-app-capable/);
+  assert.match(page, /updateViaCache:'none'/);
   assert.doesNotMatch(page, /<script[^>]+src=["']https?:/i, 'remote scripts forbidden');
   assert.doesNotMatch(page, /<link[^>]+href=["']https?:/i, 'remote CSS forbidden');
 }
 const manifest = JSON.parse(read('manifest.webmanifest'));
 assert.equal(manifest.scope, './');
-assert.equal(manifest.start_url, './index.html');
+assert.equal(manifest.start_url, './');
+assert.equal(manifest.id, './');
 assert.equal(manifest.display, 'standalone');
 assert.ok(manifest.icons.every(i => fs.existsSync(path.join(root, i.src))));
 assert.match(read('iq.html'), /const categories=/);
