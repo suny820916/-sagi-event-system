@@ -1,4 +1,4 @@
-const CACHE='sagi-training-11-r5';
+const CACHE='sagi-training-11-r6';
 const FILES=['./','./index.html','./iq.html','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png'];
 const url=f=>new URL(f,self.registration.scope).href;
 const NAV=new Set([url('./'),url('./index.html'),url('./iq.html')]);

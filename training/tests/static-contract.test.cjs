@@ -46,4 +46,15 @@ for (const file of ['index.html', 'iq.html'])
   assert.match(read(file), /<link rel="apple-touch-icon" href="apple-touch-icon\.png">/, 'apple-touch-icon link missing: ' + file);
 // PWA manifest must be served with a JSON MIME so installability checks pass.
 assert.match(render, /application\/manifest\+json/);
-console.log('PASS: static shell, offline assets, PWA manifest, PNG home-screen icon, manifest MIME and backup hooks');
+// iPhone Safari mobile hardening: safe-area insets, tap targets and mis-tap prevention on every page.
+for (const file of ['index.html', 'iq.html']) {
+  const page = read(file);
+  assert.match(page, /viewport-fit=cover/, 'viewport must cover the display cutout: ' + file);
+  assert.match(page, /env\(safe-area-inset-top\)/, 'safe-area top inset missing: ' + file);
+  assert.match(page, /env\(safe-area-inset-bottom\)/, 'safe-area bottom inset missing: ' + file);
+  assert.match(page, /min-height:44px/, 'tap targets must be at least 44px: ' + file);
+  assert.match(page, /touch-action:manipulation/, 'mis-tap/double-tap-zoom prevention missing: ' + file);
+  assert.match(page, /-webkit-text-size-adjust:100%/, 'text size adjustment guard missing: ' + file);
+}
+assert.match(read('iq.html'), /apple-mobile-web-app-title" content="SAGI IQ"/, 'IQ home-screen label');
+console.log('PASS: static shell, offline assets, PWA manifest, PNG icon, manifest MIME, iPhone safe-area/tap hardening and backup hooks');
