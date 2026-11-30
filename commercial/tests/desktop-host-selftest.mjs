@@ -34,7 +34,7 @@ try {
   host = startHost();
   const hello = await host.next();
   assert.equal(hello.ok, true);
-  assert.match(hello.broadcastUrl, /^http:\/\/127\.0\.0\.1:\d+\/broadcast\//);
+  assert.match(hello.broadcastUrl, /^http:\/\/127\.0\.0\.1:\d+\/broadcast$/);
   assert.match(hello.mobileUrl, /^http:\/\/127\.0\.0\.1:\d+\/mobile$/);
   assert.equal((await fetch(hello.broadcastUrl)).status, 200);
 

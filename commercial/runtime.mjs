@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { createLocalServer } from './core/local-server.mjs';
 import { createEngineLanGateway } from './lan/engine-lan-bridge.mjs';
@@ -16,12 +15,18 @@ async function buildDirector(vmix, dataDir) {
   return { director, programInput: vmix.programInput };
 }
 
+// Stable, well-known local ports/path so a vMix Browser input created once stays
+// valid across restarts (a random per-start URL silently dies and shows black).
+export const SAGI_ENGINE_PORT = 8123;
+export const SAGI_LAN_PORT = 8124;
+export const SAGI_BROADCAST_ROUTE = '/broadcast';
+
 export async function startCommercialRuntime({
-  lanHost = '127.0.0.1', lanPort = 0, vmix = null, ...engineOptions
+  lanHost = '127.0.0.1', lanPort = SAGI_LAN_PORT, vmix = null, ...engineOptions
 } = {}) {
-  const broadcastRoute = '/broadcast/' + randomBytes(24).toString('hex');
+  const broadcastRoute = engineOptions.broadcastRoute ?? SAGI_BROADCAST_ROUTE;
   const presentation = await buildDirector(vmix, engineOptions.dataDir);
-  const engine = await createLocalServer({ ...engineOptions, host: '127.0.0.1', broadcastRoute, director: presentation?.director ?? null, programInput: presentation?.programInput ?? null });
+  const engine = await createLocalServer({ ...engineOptions, port: engineOptions.port ?? SAGI_ENGINE_PORT, host: '127.0.0.1', broadcastRoute, director: presentation?.director ?? null, programInput: presentation?.programInput ?? null });
   let gateway;
   let address;
   try {
@@ -51,6 +56,7 @@ export async function startCommercialRuntime({
     close() {
       return closing ??= (async () => {
         try {
+          try { gateway.server.closeAllConnections?.(); } catch {}
           await new Promise((resolve, reject) => {
             gateway.server.close(error => error ? reject(error) : resolve());
           });

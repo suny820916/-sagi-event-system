@@ -104,6 +104,7 @@ export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,to
   return {server,token,address:server.address(),cueReconciler:reconciler,close:()=>closing ??= (async()=>{
     if(timer)clearInterval(timer);
     try{director?.cancel?.()}catch{}
+    try{server.closeAllConnections?.()}catch{}
     await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
     await queue;
     await checkpoint();
