@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const hostScript = path.join(here, '..', 'desktop-host.mjs');
+const dir = await mkdtemp(path.join(os.tmpdir(), 'sagi-desktop-host-'));
+
+function startHost() {
+  const child = spawn(process.execPath, [hostScript], {
+    env: { ...process.env, SAGI_DESKTOP_OPTIONS: JSON.stringify({ dataDir: dir, lanHost: '127.0.0.1', lanPort: 0, meta: { fixtureId: 'dh-test', home: '主队', away: '客队' } }) },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  const pending = [];
+  const waiters = [];
+  lines.on('line', line => {
+    if (!line.trim()) return;
+    const value = JSON.parse(line);
+    if (waiters.length) waiters.shift()(value); else pending.push(value);
+  });
+  const next = () => pending.length ? Promise.resolve(pending.shift()) : new Promise(resolve => waiters.push(resolve));
+  const send = command => child.stdin.write(command + '\n');
+  const exited = new Promise(resolve => child.once('exit', code => resolve(code)));
+  return { child, next, send, exited };
+}
+
+let host;
+try {
+  host = startHost();
+  const hello = await host.next();
+  assert.equal(hello.ok, true);
+  assert.match(hello.broadcastUrl, /^http:\/\/127\.0\.0\.1:\d+\/broadcast\//);
+  assert.match(hello.mobileUrl, /^http:\/\/127\.0\.0\.1:\d+\/mobile$/);
+  assert.equal((await fetch(hello.broadcastUrl)).status, 200);
+
+  host.send('pair');
+  const paired = await host.next();
+  assert.equal(paired.ok, true);
+  assert.match(paired.code, /^\d{6}$/);
+  const origin = new URL(hello.mobileUrl).origin;
+  const redeem = await fetch(origin + '/api/v1/lan/redeem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: paired.code }) });
+  assert.equal(redeem.status, 200);
+  const token = (await redeem.json()).token;
+
+  const goal = await fetch(origin + '/api/v1/lan/command', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ commandId: 'dh_goal_0001', expectedRevision: 0, fixtureId: 'dh-test', type: 'GOAL', side: 'HOME' }) });
+  assert.equal(goal.status, 200);
+  const onAir = await (await fetch(hello.broadcastUrl + '/state')).json();
+  assert.equal(onAir.homeScore, 1);
+  assert.deepEqual(onAir.event, { type: 'GOAL', side: 'HOME', sequence: 1 });
+
+  host.send('scoreboard-on');
+  assert.deepEqual(await host.next(), { ok: true });
+  assert.equal((await (await fetch(hello.broadcastUrl + '/state')).json()).visible, true);
+
+  host.send('bogus-operator-command');
+  assert.deepEqual(await host.next(), { ok: false, error: 'INVALID_OPERATOR_COMMAND' });
+
+  host.send('close');
+  assert.equal(await host.exited, 0);
+  host = null;
+
+  // Restart the desktop host on the same data directory: the match must survive.
+  host = startHost();
+  const hello2 = await host.next();
+  assert.equal(hello2.ok, true);
+  const recovered = await (await fetch(hello2.broadcastUrl + '/state')).json();
+  assert.equal(recovered.homeScore, 1);
+  assert.equal(recovered.visible, true);
+  host.send('close');
+  assert.equal(await host.exited, 0);
+  host = null;
+  console.log('DESKTOP HOST INTEGRATION PASS');
+} finally {
+  if (host) { try { host.child.kill(); } catch {} }
+  await rm(dir, { recursive: true, force: true });
+}
