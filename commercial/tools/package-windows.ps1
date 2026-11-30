@@ -44,7 +44,13 @@ try {
 start "" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "%~dp0launch-windows.ps1"
 '@ | Set-Content -LiteralPath (Join-Path $app 'Start SAGI Broadcast.cmd') -Encoding ASCII
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
-    Compress-Archive -LiteralPath $app -DestinationPath $output
+    # Windows Defender / AV may briefly lock the freshly-executed node.exe; retry the zip.
+    $zipped = $false
+    for ($attempt = 0; $attempt -lt 6 -and -not $zipped; $attempt++) {
+        if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Force }
+        try { Compress-Archive -LiteralPath $app -DestinationPath $output -ErrorAction Stop; $zipped = $true }
+        catch { if ($attempt -ge 5) { throw }; Start-Sleep -Seconds 2 }
+    }
     $digest = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText(($output+'.sha256'), ('{0}  {1}{2}' -f $digest,[IO.Path]::GetFileName($output),[Environment]::NewLine), [Text.UTF8Encoding]::new($false))
     Write-Output $output

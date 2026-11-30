@@ -4,6 +4,12 @@ $app = (Resolve-Path -LiteralPath $AppDir).Path
 $node = Join-Path $app 'runtime/node.exe'
 if (!(Test-Path -LiteralPath (Join-Path $app 'runtime/LICENSE'))) { throw 'Node runtime license missing.' }
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('sagi-smoke-' + [Guid]::NewGuid())
+function Send-Line($child, $text) {
+    # Write raw UTF-8 bytes to avoid PS5.1 StreamWriter preamble corrupting the first command.
+    $bytes = [Text.Encoding]::UTF8.GetBytes($text + "`n")
+    $child.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $child.StandardInput.BaseStream.Flush()
+}
 function Invoke-PackedHost($duplicate) {
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = $node
@@ -27,13 +33,13 @@ function Invoke-PackedHost($duplicate) {
     try {
         $hostReply = Read-Reply
         $base = ([uri]$hostReply.mobileUrl).GetLeftPart('Authority') + '/api/v1/lan/'
-        $child.StandardInput.WriteLine('pair')
+        Send-Line $child 'pair'
         $pair = Read-Reply
         $session = Invoke-RestMethod -Uri ($base+'redeem') -Method Post -ContentType 'application/json' -Body (@{code=$pair.code}|ConvertTo-Json)
         $body = @{fixtureId='pack-smoke';expectedRevision=0;commandId='pack_smoke_goal_01';type='GOAL';side='HOME'}|ConvertTo-Json
         $result = Invoke-RestMethod -Uri ($base+'command') -Method Post -ContentType 'application/json' -Headers @{Authorization="Bearer $($session.token)"} -Body $body
         if ($result.result.duplicate -ne $duplicate -or $result.result.state.homeScore -ne 1) { throw 'Packaged goal or restart check failed.' }
-        $child.StandardInput.WriteLine('scoreboard-on')
+        Send-Line $child 'scoreboard-on'
         [void](Read-Reply)
         $screen = Invoke-RestMethod -Uri ($hostReply.broadcastUrl+'/state')
         if ($screen.homeScore -ne 1 -or !$screen.visible) { throw 'Packaged broadcast output did not reflect the goal.' }

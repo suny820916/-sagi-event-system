@@ -19,7 +19,10 @@ try {
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   try {
     reply({ ok: true, mobileUrl: runtime.mobileUrl, broadcastUrl: runtime.broadcastUrl });
-    for await (const command of input) {
+    for await (const raw of input) {
+      // Tolerate a stray empty/BOM-prefixed first line from some Windows stdin writers.
+      const command = raw.trim();
+      if (!command) continue;
       if (command === 'close') break;
       if (command === 'scoreboard-on' || command === 'scoreboard-off') {
         try {
