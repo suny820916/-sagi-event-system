@@ -690,3 +690,9 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - P3 增量（commit 0d667a2）：新增 `commercial/director/engine-cue-reconciler.mjs`——以权威 event journal 为耐用 cue outbox，引擎 post-commit 与启动时串行派生 presentation cue 交给 director（读回确认+耐用 claim+所有权锁），vMix/director 失败不阻塞比分；新增集成自测并接入 core CI。本地全量 21 PASS/0 FAIL。
 - 提交以明确代理身份（Qwen Code Agent）署名，不冒充仓库所有者。
 - **真实 CI 证据（2026-11-30，经代理查询 GitHub Actions）**：HEAD f749d13 四个工作流均 completed/success——SAGI Commercial V1 Core Self Test（ubuntu+windows，含 desktop-host 与 engine-cue-reconciler 新自测）、Commercial Windows package、Commercial director、Commercial penalty undo。属 B 类（自动/CI 通过），非真机验收。真机 M1-M3 未关闭前不提升发布状态。
+
+## 2026-11-30 — P3 收尾：真实 vMix director 装配 + 全链路读回自测（commit 6387ce1）
+- `runtime.mjs` 新增配置门控 `vmix` 选项（host/port/graphics 8 映射/programKeys/programInput/directorDataRoot）：配置齐全才装配 VMixAdapter+createLocalDirector 并交给引擎；缺省/不全=纯离线引擎，不影响既有比赛流程。
+- `local-server.mjs` 支持 `director`+`programInput`，内部基于 liveState 构建 cue reconciler（post-commit+启动回放），close 时 cancel director。
+- 新增 `commercial/tests/vmix-fullchain-selftest.mjs`（模拟 vMix transport）验证：重启回放「从未 claim」的 journal cue、重复命令不重 cue、断 vMix 不阻塞比分/记账、**已 claim 但未确认的歧义 cue 不自动重试而标记 manualReviewRequired**（claim-before-effect 安全语义）。接入 commercial-director CI。本地全量 22 PASS/0 FAIL。
+- 真机 vMix 摄像机/Replay  takeover 与读回仍归 M2；本增量仅为 B 类集成证据。发布仍 NO-GO。
