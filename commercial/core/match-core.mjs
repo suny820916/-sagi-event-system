@@ -29,12 +29,18 @@ function normalizePlayer(player) {
   };
 }
 
+function normalizeColor(value, fallback) {
+  const s = String(value ?? "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+}
 function normalizeMeta(meta = {}) {
   return {
     fixtureId: requiredString(meta.fixtureId, "fixtureId"),
     competition: String(meta.competition ?? "").trim(),
     home: requiredString(meta.home, "home"),
     away: requiredString(meta.away, "away"),
+    homeColor: normalizeColor(meta.homeColor, "#1263c9"),
+    awayColor: normalizeColor(meta.awayColor, "#aa421c"),
   };
 }
 
@@ -46,6 +52,8 @@ export function createInitialMatchState(meta) {
     competition: m.competition,
     home: m.home,
     away: m.away,
+    homeColor: m.homeColor,
+    awayColor: m.awayColor,
     revision: 0,
     sequence: 0,
     period: "PRE",
@@ -122,6 +130,8 @@ export function hydrateMatchState(raw) {
   next.scoreboardVisible = !!raw.scoreboardVisible;
   next.scoreboardFrozen = !!raw.scoreboardFrozen;
   next.activeCamera = raw.activeCamera === "SECOND" ? "SECOND" : "MAIN";
+  next.homeColor = normalizeColor(raw.homeColor, "#1263c9");
+  next.awayColor = normalizeColor(raw.awayColor, "#aa421c");
   return next;
 }
 
