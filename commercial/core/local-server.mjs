@@ -14,7 +14,7 @@ function send(res,status,data){const body=JSON.stringify(data);res.writeHead(sta
 async function readJson(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>65536)throw new Error("PAYLOAD_TOO_LARGE");chunks.push(chunk)}const data=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("INVALID_BODY");return data}
 
 /** Local-first authoritative match API. Bind loopback unless LAN is explicitly configured. */
-export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,token=randomBytes(32).toString("hex"),vmixAdapter=null,broadcastRoute,clockNow,checkpointIntervalMs=15000,store=dataDir?new FileMatchStore(dataDir):null,cueReconciler=null,director=null,programInput=null}={}){
+export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,token=randomBytes(32).toString("hex"),vmixAdapter=null,broadcastRoute,clockNow,checkpointIntervalMs=15000,store=dataDir?new FileMatchStore(dataDir):null,cueReconciler=null,director=null,programInput=null,onCommit=null}={}){
   if(!store)throw new Error("STORE_REQUIRED");
   if(typeof token!=="string"||token.length<32)throw new Error("WEAK_TOKEN");
   if(!Number.isSafeInteger(checkpointIntervalMs)||checkpointIntervalMs<0)throw new Error("INVALID_CHECKPOINT_INTERVAL");
@@ -89,6 +89,8 @@ export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,to
           // Durable cue outbox: derive presentation cues from the committed journal.
           // Fire-and-forget; director/vMix failure must never block scoring.
           try{reconciler?.reconcile()}catch{}
+          // Best-effort post-commit side effects (e.g. real-vMix replay); never block.
+          try{onCommit?.(command.type,result.event)}catch{}
         }
         return{status:200,body:{duplicate:result.duplicate,event:result.event,state:liveState()}}
       });

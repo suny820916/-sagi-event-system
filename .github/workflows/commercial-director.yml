@@ -24,3 +24,4 @@ jobs:
       - run: node commercial/director/vmix-presentation-binding-selftest.mjs
       - run: node commercial/director/local-director-selftest.mjs
       - run: node commercial/tests/vmix-fullchain-selftest.mjs
+      - run: node commercial/tests/replay-controller-selftest.mjs

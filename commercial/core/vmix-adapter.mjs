@@ -3,8 +3,9 @@
  * Intentionally does NOT retry potentially non-idempotent vMix actions.
  * Adapter acknowledgements are not proof that vMix visually completed a cue.
  */
-const ALLOWED = new Set(["Cut", "Fade", "OverlayInput1In", "OverlayInput1Out", "OverlayInput2In", "OverlayInput2Out", "StartRecording", "StopRecording"]);
+const ALLOWED = new Set(["Cut", "Fade", "OverlayInput1In", "OverlayInput1Out", "OverlayInput2In", "OverlayInput2Out", "StartRecording", "StopRecording", "ReplayStartRecording", "ReplayStopRecording", "ReplayMarkInOutLive", "ReplayPlayLastEventToOutput", "ReplayStopEvents"]);
 const INPUT_REQUIRED = new Set(["Cut", "Fade", "OverlayInput1In", "OverlayInput2In"]);
+const VALUE_REQUIRED = new Set(["ReplayMarkInOutLive"]);
 function assertInput(value) {
   const input = String(value ?? "").trim();
   if (!input || input.length > 128 || /[\u0000-\u001f]/.test(input)) throw new Error("INVALID_VMIX_INPUT");
@@ -32,13 +33,17 @@ export class VMixAdapter {
     }
   }
   async health(options) {return this.request({}, options);}
-  async cue({functionName,input,duration}={}, options) {
+  async cue({functionName,input,duration,value}={}, options) {
     if(!ALLOWED.has(functionName)) throw new Error("INVALID_VMIX_FUNCTION");
     const params={Function:functionName};
     if(INPUT_REQUIRED.has(functionName)) params.Input=assertInput(input);
     if(functionName==="Fade") {
       if(!Number.isInteger(duration)||duration<0||duration>10000) throw new Error("INVALID_FADE_DURATION");
       params.Duration=duration;
+    }
+    if(VALUE_REQUIRED.has(functionName)) {
+      if(!Number.isInteger(value)||value<1||value>120) throw new Error("INVALID_REPLAY_SECONDS");
+      params.Value=value;
     }
     const result=await this.request(params, options);
     return {...result,functionName};

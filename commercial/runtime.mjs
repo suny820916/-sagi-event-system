@@ -3,6 +3,7 @@ import { createLocalServer } from './core/local-server.mjs';
 import { createEngineLanGateway } from './lan/engine-lan-bridge.mjs';
 import { VMixAdapter } from './core/vmix-adapter.mjs';
 import { createLocalDirector } from './director/local-director.mjs';
+import { createReplayController } from './director/replay-controller.mjs';
 
 // Optional real-vMix presentation wiring. Absent/invalid config => offline engine only.
 async function buildDirector(vmix, dataDir) {
@@ -26,7 +27,14 @@ export async function startCommercialRuntime({
 } = {}) {
   const broadcastRoute = engineOptions.broadcastRoute ?? SAGI_BROADCAST_ROUTE;
   const presentation = await buildDirector(vmix, engineOptions.dataDir);
-  const engine = await createLocalServer({ ...engineOptions, port: engineOptions.port ?? SAGI_ENGINE_PORT, host: '127.0.0.1', broadcastRoute, director: presentation?.director ?? null, programInput: presentation?.programInput ?? null });
+  const replay = (vmix && typeof vmix.programInput === 'string' && vmix.programInput.trim())
+    ? createReplayController({ adapter: new VMixAdapter({ host: vmix.host ?? '127.0.0.1', port: vmix.port ?? 8088, timeoutMs: vmix.timeoutMs ?? 1500 }), programInput: vmix.programInput })
+    : null;
+  const onCommit = replay ? (type) => {
+    if (type === 'REPLAY_LAST') replay.triggerReplay();
+    else if (type === 'REPLAY_RETURN') replay.returnLive();
+  } : null;
+  const engine = await createLocalServer({ ...engineOptions, port: engineOptions.port ?? SAGI_ENGINE_PORT, host: '127.0.0.1', broadcastRoute, director: presentation?.director ?? null, programInput: presentation?.programInput ?? null, onCommit });
   let gateway;
   let address;
   try {
