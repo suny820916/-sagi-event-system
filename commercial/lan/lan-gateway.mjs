@@ -30,6 +30,7 @@ async function readBody(req) {
 // Local operator approval is deliberately NOT exposed as a remote HTTP command.
 export function createLanGateway({
   pairing = new LanPairing(), getState = () => ({}), submitCommand = null,
+  getVmixStatus = null,
   host = '127.0.0.1', now = () => Date.now(),
   maxAttemptsPerWindow = 8, windowMs = 60_000,
 } = {}) {
@@ -167,6 +168,15 @@ export function createLanGateway({
         if (!pairing.verify(token)) return reply(res, 401, { error: 'UNAUTHORIZED' });
         return reply(res, 503, { error: 'STATE_UNAVAILABLE' });
       }
+    }
+    if (path === '/api/v1/lan/status' && req.method === 'GET') {
+      const auth = req.headers.authorization || '';
+      const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+      if (!pairing.verify(token)) return reply(res, 401, { error: 'UNAUTHORIZED' });
+      let vmix = { connected: false };
+      if (typeof getVmixStatus === 'function') { try { vmix = await getVmixStatus(); } catch { vmix = { connected: false }; } }
+      if (!pairing.verify(token)) return reply(res, 401, { error: 'UNAUTHORIZED' });
+      return reply(res, 200, { vmix, phones: pairing.activeCount() });
     }
     return reply(res, 404, { error: 'NOT_FOUND' });
   });

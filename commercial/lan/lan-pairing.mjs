@@ -43,6 +43,7 @@ export class LanPairing {
     return this.sessions.delete(this.#hash(token).toString('hex'));
   }
   revokeAll() { this.pending = null; this.sessions.clear(); }
+  activeCount() { this.#pruneExpiredSessions(); return this.sessions.size; }
   #pruneExpiredSessions() {
     const now = this.now();
     for (const [key, expiry] of this.sessions) if (now >= expiry) this.sessions.delete(key);

@@ -41,10 +41,17 @@ export async function startCommercialRuntime({
     }
   };
   const engine = await createLocalServer({ ...engineOptions, port: engineOptions.port ?? SAGI_ENGINE_PORT, host: '127.0.0.1', broadcastRoute, director: presentation?.director ?? null, programInput: presentation?.programInput ?? null, onCommit });
+  const statusAdapter = vmix ? new VMixAdapter({ host: vmix.host ?? '127.0.0.1', port: vmix.port ?? 8088, timeoutMs: 1200 }) : null;
+  const getVmixStatus = statusAdapter ? async () => {
+    const h = await statusAdapter.health();
+    if (!h.ok) return { connected: false };
+    const version = (String(h.body).match(/<version>([^<]*)<\/version>/) || [])[1] || '';
+    return { connected: true, version };
+  } : null;
   let gateway;
   let address;
   try {
-    gateway = createEngineLanGateway(engine, { host: lanHost });
+    gateway = createEngineLanGateway(engine, { host: lanHost, getVmixStatus });
     address = await gateway.listen(lanPort);
   } catch (startupError) {
     try {
@@ -67,6 +74,7 @@ export async function startCommercialRuntime({
       if (closing) throw new Error('COMMERCIAL_RUNTIME_CLOSING');
       return gateway.pairing.issue({ localOperatorApproved: true });
     },
+    phoneCount() { return gateway.pairing.activeCount(); },
     close() {
       return closing ??= (async () => {
         try {

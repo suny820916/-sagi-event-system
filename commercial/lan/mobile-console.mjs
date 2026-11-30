@@ -194,6 +194,7 @@ async function sync(){
     el('penHomeHist').innerHTML=hist(p,'HOME'); el('penAwayHist').innerHTML=hist(p,'AWAY');
   }
   if(PERIODS.includes(state.period)) el('setPeriod').value=state.period;
+  try{ const st=await api('status'); const on=st.vmix&&st.vmix.connected; el('sbVmix').textContent='vMix:'+(on?'正常':'异常'); el('sbVmix').className='st '+(on?'ok':'bad'); }catch{}
   controls();
 }
 function controls(){

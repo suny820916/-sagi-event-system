@@ -53,6 +53,7 @@ try {
         continue;
       }
       if (command === 'vmix-status') { reply({ ok: true, vmix: await vmixStatus() }); continue; }
+      if (command === 'phones') { reply({ ok: true, phones: runtime.phoneCount() }); continue; }
       if (msg && msg.cmd === 'vmix-add-input') {
         try {
           const r = await fetch('http://127.0.0.1:8088/api/?Function=AddInput&Value=' + encodeURIComponent('Browser|' + runtime.broadcastUrl), { signal: AbortSignal.timeout(4000) });

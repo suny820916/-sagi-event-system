@@ -22,6 +22,12 @@ async function start() {
   const response = await fetch(base + '/api/v1/lan/redeem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
   assert.equal(response.status, 200);
   token = (await response.json()).token;
+  const stRes = await fetch(base + '/api/v1/lan/status', { headers: { authorization: 'Bearer ' + token } });
+  assert.equal(stRes.status, 200);
+  const st = await stRes.json();
+  assert.ok(st.phones >= 1);
+  assert.equal(typeof st.vmix.connected, 'boolean');
+  assert.equal((await fetch(base + '/api/v1/lan/status')).status, 401);
 }
 async function stop() {
   if (runtime) await runtime.close();

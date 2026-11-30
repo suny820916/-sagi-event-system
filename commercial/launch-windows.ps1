@@ -212,6 +212,11 @@ function Refresh-State {
         if ($v.vmix.connected) { $vmixState.Text = '已连接 ' + [string]$v.vmix.version; $vmixState.ForeColor = $C_GREEN; $liveVmix.Text = 'vMix：正常'; $liveVmix.ForeColor = $C_GREEN }
         else { $vmixState.Text = '未连接'; $vmixState.ForeColor = $C_MUT; $liveVmix.Text = 'vMix：异常'; $liveVmix.ForeColor = $C_RED }
     } catch {}
+    try {
+        $ph = Send-HostLine 'phones'
+        if ($ph.phones -gt 0) { $livePhone.Text = '手机：已连接(' + $ph.phones + ')'; $livePhone.ForeColor = $C_GREEN; $phoneState.Text = '已连接'; $phoneState.ForeColor = $C_GREEN }
+        else { $livePhone.Text = '手机：未连接'; $livePhone.ForeColor = $C_MUT }
+    } catch {}
 }
 
 $btnStart.Add_Click({
