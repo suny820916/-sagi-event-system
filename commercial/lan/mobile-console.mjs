@@ -41,6 +41,7 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
 #btnSub{background:var(--blue);border-color:var(--blue)}
 #btnReplay{background:var(--purple);border-color:var(--purple)}
 .subrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.subrow button.on{border-color:var(--red);color:var(--red)}
 #btnReturn{min-height:44px;font-size:14px;color:var(--mut)}
 #btnMore{min-height:44px;font-size:14px;color:var(--mut)}
 .pen{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
@@ -89,6 +90,7 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
     </div>
     <div class="goals"><button id="goalHome">主队进球</button><button id="goalAway">客队进球</button></div>
     <div class="events"><button id="btnYellow">黄牌</button><button id="btnRed">红牌</button><button id="btnSub">换人</button><button id="btnReplay">精彩回放</button></div>
+    <div class="subrow"><button id="camMain">主摄像机</button><button id="camSecond">副摄像机</button></div>
     <div class="subrow"><button id="btnReturn">返回主画面</button><button id="btnMore">更多 / 设置</button></div>
   </div>
   <div id="penMode" class="pen hidden">
@@ -135,6 +137,7 @@ function validIntent(c){
   if(c.type==='SET_CLOCK_RUNNING') return typeof c.running==='boolean'&&!('elapsedSeconds' in c)&&!('side' in c);
   if(c.type==='SET_PERIOD') return PERIODS.includes(c.period)&&!('side' in c);
   if(c.type==='START_PENALTIES'||c.type==='FINISH_PENALTIES'||c.type==='REPLAY_LAST'||c.type==='REPLAY_RETURN') return !('side' in c);
+  if(c.type==='CAMERA') return ['MAIN','SECOND'].includes(c.camera);
   if(c.type==='NEW_MATCH') return typeof c.home==='string'&&c.home.trim()&&typeof c.away==='string'&&c.away.trim();
   if(c.type==='GOAL') return ['HOME','AWAY'].includes(c.side);
   if(c.type==='YELLOW'||c.type==='RED') return validNumber(c.player?.number)&&['HOME','AWAY'].includes(c.side);
@@ -199,6 +202,9 @@ function controls(){
   el('goalHome').disabled=!base||pen; el('goalAway').disabled=!base||pen;
   el('btnYellow').disabled=!base||pen; el('btnRed').disabled=!base||pen; el('btnSub').disabled=!base||pen;
   el('btnReplay').disabled=!base; el('btnReturn').disabled=!base;
+  el('camMain').disabled=!base; el('camSecond').disabled=!base;
+  el('camMain').classList.toggle('on',state?.activeCamera==='MAIN');
+  el('camSecond').classList.toggle('on',state?.activeCamera==='SECOND');
   const clockReady=base&&!!state.clock&&typeof state.clock.running==='boolean';
   el('clockToggle').disabled=!clockReady||(!playing.includes(state?.period)&&!state?.clock?.running);
   el('clockToggle').textContent=state?.clock?.running?'暂停':'开始';
@@ -264,6 +270,8 @@ el('subConfirm').onclick=()=>{ const off=el('subOff').value.trim(),on=el('subOn'
 // replay
 el('btnReplay').onclick=()=>{ if(!el('btnReplay').disabled)queueIntent({type:'REPLAY_LAST'}); };
 el('btnReturn').onclick=()=>{ if(!el('btnReturn').disabled)queueIntent({type:'REPLAY_RETURN'}); };
+el('camMain').onclick=()=>{ if(!el('camMain').disabled)queueIntent({type:'CAMERA',camera:'MAIN'}); };
+el('camSecond').onclick=()=>{ if(!el('camSecond').disabled)queueIntent({type:'CAMERA',camera:'SECOND'}); };
 // penalties
 el('penHomeScoreBtn').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'HOME',outcome:'SCORED'});
 el('penHomeMiss').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'HOME',outcome:'MISSED'});

@@ -72,6 +72,7 @@ export function createInitialMatchState(meta) {
     processedCommandIds: [],
     commandFingerprints: {},
     lastEvent: null,
+    activeCamera: "MAIN",
     updatedAt: new Date(0).toISOString(),
   };
 }
@@ -120,6 +121,7 @@ export function hydrateMatchState(raw) {
   };
   next.scoreboardVisible = !!raw.scoreboardVisible;
   next.scoreboardFrozen = !!raw.scoreboardFrozen;
+  next.activeCamera = raw.activeCamera === "SECOND" ? "SECOND" : "MAIN";
   return next;
 }
 
@@ -362,6 +364,9 @@ export function applyCommand(currentState, command) {
     recordEvent(state, event);
   } else if (type === "REPLAY_RETURN") {
     state.lastEvent = null;
+  } else if (type === "CAMERA") {
+    if (!["MAIN", "SECOND"].includes(command.camera)) throw new Error("INVALID_CAMERA");
+    state.activeCamera = command.camera;
   } else {
     throw new Error("UNSUPPORTED_COMMAND");
   }

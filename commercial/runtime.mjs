@@ -30,10 +30,16 @@ export async function startCommercialRuntime({
   const replay = (vmix && typeof vmix.programInput === 'string' && vmix.programInput.trim())
     ? createReplayController({ adapter: new VMixAdapter({ host: vmix.host ?? '127.0.0.1', port: vmix.port ?? 8088, timeoutMs: vmix.timeoutMs ?? 1500 }), programInput: vmix.programInput })
     : null;
-  const onCommit = replay ? (type) => {
-    if (type === 'REPLAY_LAST') replay.triggerReplay();
-    else if (type === 'REPLAY_RETURN') replay.returnLive();
-  } : null;
+  const cameras = (vmix && vmix.cameras && typeof vmix.cameras === 'object') ? vmix.cameras : null;
+  const cameraAdapter = (cameras && (cameras.MAIN || cameras.SECOND)) ? new VMixAdapter({ host: vmix.host ?? '127.0.0.1', port: vmix.port ?? 8088, timeoutMs: vmix.timeoutMs ?? 1500 }) : null;
+  const onCommit = (type, event, command) => {
+    if (replay && type === 'REPLAY_LAST') replay.triggerReplay();
+    else if (replay && type === 'REPLAY_RETURN') replay.returnLive();
+    else if (cameraAdapter && type === 'CAMERA') {
+      const input = cameras[command?.camera];
+      if (input) cameraAdapter.cue({ functionName: 'Cut', input: String(input) }).catch(() => {});
+    }
+  };
   const engine = await createLocalServer({ ...engineOptions, port: engineOptions.port ?? SAGI_ENGINE_PORT, host: '127.0.0.1', broadcastRoute, director: presentation?.director ?? null, programInput: presentation?.programInput ?? null, onCommit });
   let gateway;
   let address;

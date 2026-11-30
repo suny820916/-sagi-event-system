@@ -89,8 +89,8 @@ export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,to
           // Durable cue outbox: derive presentation cues from the committed journal.
           // Fire-and-forget; director/vMix failure must never block scoring.
           try{reconciler?.reconcile()}catch{}
-          // Best-effort post-commit side effects (e.g. real-vMix replay); never block.
-          try{onCommit?.(command.type,result.event)}catch{}
+          // Best-effort post-commit side effects (e.g. real-vMix replay/camera); never block.
+          try{onCommit?.(command.type,result.event,command)}catch{}
         }
         return{status:200,body:{duplicate:result.duplicate,event:result.event,state:liveState()}}
       });

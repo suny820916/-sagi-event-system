@@ -32,6 +32,13 @@ assert.throws(() => cmd(s, 'PENALTY_ATTEMPT', { side: 'HOME', outcome: 'SCORED' 
 s = cmd(s, 'NEW_MATCH', { home: '再主', away: '再客', fixtureId: s.fixtureId });
 assert.equal(s.homeScore, 0); assert.equal(s.penalties.finished, false);
 
+// Camera switching is informational state (actuation happens in runtime).
+s = cmd(s, 'CAMERA', { camera: 'SECOND' });
+assert.equal(s.activeCamera, 'SECOND');
+s = cmd(s, 'CAMERA', { camera: 'MAIN' });
+assert.equal(s.activeCamera, 'MAIN');
+assert.throws(() => cmd(s, 'CAMERA', { camera: 'BOGUS' }), /INVALID_CAMERA/);
+
 // Replay control commands record markers / clear event.
 s = cmd(s, 'REPLAY_LAST');
 assert.equal(s.replayMarkers.length, 1);
