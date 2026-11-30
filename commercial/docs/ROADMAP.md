@@ -718,3 +718,9 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - 新增 `core/license-device.mjs`：稳定设备 ID（device.json 持久化）；ed25519 验签的离线 license 缓存（licensed/grace/expired/unlicensed），install 仅接受本设备且验签通过的 blob，拒绝外设备/篡改/改期；**纯本地、无网络/无国外 CDN**；license 状态只供商业壳读取，**不阻塞比分/journal**。
 - 新增 `tests/license-device-selftest.mjs`：设备 ID 重启稳定、valid/grace/expired/无缓存、外设备/坏签名/改期拒绝且不覆盖好缓存、重启离线读回。接入 core CI。本地全量 24 PASS。
 - 仍缺：vendor 签名发放流程、公钥内置、商业壳 gating UI、SBOM/许可证审计（P5/C）。发布仍 NO-GO。
+
+## 2026-11-30 — P5 vendor 签名工具 + 商业壳授权状态显示
+- 新增 `tools/generate-vendor-key.mjs`（ed25519 keypair；private.pem 0600 离线保存、绝不提交；public.pem 作信任锚）与 `tools/issue-license.mjs`（设备绑定签名 license，--days/--grace-days）。
+- 新增 `tests/license-issue-selftest.mjs`：keygen→issue→install→licensed；外设备 license 拒绝。接入 core CI。
+- desktop-host 新增 `license` 命令（公钥来自 SAGI_VENDOR_PUBLIC_KEY_PEM 或随包 vendor-public.pem；缺省 unlicensed/NO_PUBLIC_KEY）；launch-windows GUI「刷新授权状态」+启动时显示，**仅显示不阻塞比赛**。
+- 本地全量 25 PASS；GUI PS 解析通过。仍缺：真实 vendor 私钥保管/公钥内置、gating 限制商业功能策略、法务签认。发布仍 NO-GO。

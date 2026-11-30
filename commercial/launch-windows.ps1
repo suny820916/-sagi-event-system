@@ -50,9 +50,14 @@ $scoreOff.Enabled = $false
 $form.Controls.Add($scoreOff)
 $export = New-Object Windows.Forms.Button
 $export.Text = '导出比赛数据'
-$export.SetBounds(160, 325, 360, 30)
+$export.SetBounds(340, 325, 180, 30)
 $export.Enabled = $false
 $form.Controls.Add($export)
+$license = New-Object Windows.Forms.Button
+$license.Text = '刷新授权状态'
+$license.SetBounds(160, 325, 170, 30)
+$license.Enabled = $false
+$form.Controls.Add($license)
 $status = New-Object Windows.Forms.Label
 $status.SetBounds(15, 362, 510, 60)
 $status.Text = '首次启动填写球队。已有比赛会从本机数据目录恢复。'
@@ -105,7 +110,9 @@ $start.Add_Click({
         $scoreOn.Enabled = $true
         $scoreOff.Enabled = $true
         $export.Enabled = $true
+        $license.Enabled = $true
         $status.Text = '服务已启动。手机需连接同一局域网。'
+        Show-License
     } catch {
         Stop-SagiHost
         $status.Text = '启动失败：' + $_.Exception.Message
@@ -123,6 +130,7 @@ $pair.Add_Click({
         $scoreOn.Enabled = $false
         $scoreOff.Enabled = $false
         $export.Enabled = $false
+        $license.Enabled = $false
         Stop-SagiHost
         $url.Clear()
         $broadcastUrl.Clear()
@@ -152,5 +160,16 @@ $export.Add_Click({
         }
     } catch { $status.Text = '导出失败：' + $_.Exception.Message }
 })
+function Show-License {
+    try {
+        $script:sagiHost.StandardInput.WriteLine('license')
+        $reply = Read-HostReply
+        $map = @{ licensed = '已授权'; grace = '离线宽限期'; expired = '授权过期'; unlicensed = '未授权' }
+        $label = $map[[string]$reply.license.status]
+        if (-not $label) { $label = [string]$reply.license.status }
+        $status.Text = '授权状态：' + $label + '（' + [string]$reply.license.reason + '）。授权不影响比赛进行。'
+    } catch { $status.Text = '授权状态读取失败：' + $_.Exception.Message }
+}
+$license.Add_Click({ Show-License })
 $form.Add_FormClosed({ Stop-SagiHost })
 [void]$form.ShowDialog()

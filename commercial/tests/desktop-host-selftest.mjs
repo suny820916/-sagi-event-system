@@ -66,6 +66,11 @@ try {
   const enginePort = new URL(hello.broadcastUrl).port;
   assert.equal((await fetch('http://127.0.0.1:' + enginePort + '/api/v1/export')).status, 401, 'export requires auth');
 
+  host.send('license');
+  const lic = await host.next();
+  assert.equal(lic.ok, true);
+  assert.equal(lic.license.status, 'unlicensed', 'no vendor public key shipped by default');
+
   host.send('bogus-operator-command');
   assert.deepEqual(await host.next(), { ok: false, error: 'INVALID_OPERATOR_COMMAND' });
 

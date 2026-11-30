@@ -1,6 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startCommercialRuntime } from './runtime.mjs';
+import { createLicenseCache } from './core/license-device.mjs';
+
+function vendorPublicKey() {
+  if (process.env.SAGI_VENDOR_PUBLIC_KEY_PEM) return process.env.SAGI_VENDOR_PUBLIC_KEY_PEM;
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor-public.pem');
+  return existsSync(file) ? readFileSync(file, 'utf8') : null;
+}
 
 const reply = value => process.stdout.write(JSON.stringify(value) + '\n');
 try {
@@ -34,6 +44,17 @@ try {
           reply({ ok: true, export: await response.json() });
         } catch {
           reply({ ok: false, error: 'EXPORT_FAILED' });
+        }
+        continue;
+      }
+      if (command === 'license') {
+        // Display-only gating: never blocks scoring/journaling.
+        try {
+          const pem = vendorPublicKey();
+          if (!pem || !options.dataDir) { reply({ ok: true, license: { status: 'unlicensed', reason: 'NO_PUBLIC_KEY' } }); continue; }
+          reply({ ok: true, license: await createLicenseCache({ dataDir: options.dataDir, publicKeyPem: pem }).status() });
+        } catch {
+          reply({ ok: true, license: { status: 'unlicensed', reason: 'LICENSE_READ_FAILED' } });
         }
         continue;
       }

@@ -59,5 +59,8 @@ jobs:
       - name: Run offline license and device identity self-test
         run: node commercial/tests/license-device-selftest.mjs
 
+      - name: Run vendor license issue tool roundtrip self-test
+        run: node commercial/tests/license-issue-selftest.mjs
+
       - name: Measure durable checkpoint storage and recovery
         run: node commercial/tests/storage-checkpoint-benchmark.mjs
