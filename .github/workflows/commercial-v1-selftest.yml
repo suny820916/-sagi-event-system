@@ -56,5 +56,8 @@ jobs:
       - name: Run install upgrade rollback integration self-test
         run: node commercial/tests/upgrade-rollback-selftest.mjs
 
+      - name: Run offline license and device identity self-test
+        run: node commercial/tests/license-device-selftest.mjs
+
       - name: Measure durable checkpoint storage and recovery
         run: node commercial/tests/storage-checkpoint-benchmark.mjs

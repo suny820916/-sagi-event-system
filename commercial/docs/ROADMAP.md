@@ -713,3 +713,8 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - 新增 `tools/rollback-windows.ps1`：回指 previous 版本（单步），不删任何版本目录。junction 删除用 .NET Directory.Delete(false) 避免 PS5.1 误递归。
 - 新增 `tests/upgrade-rollback-selftest.mjs`（Node 驱动，避开 PS stdin 编码问题）：install v1→进球→upgrade v2（current/previous 正确）→状态持久→rollback v1→状态持久；非 Windows 跳过。接入 core CI。本地全量 23 PASS。
 - 签名安装/真实升级/回滚/离线启动仍归 M3（MANUAL）。发布仍 NO-GO。
+
+## 2026-11-30 — P5 离线设备身份 + License 缓存骨架
+- 新增 `core/license-device.mjs`：稳定设备 ID（device.json 持久化）；ed25519 验签的离线 license 缓存（licensed/grace/expired/unlicensed），install 仅接受本设备且验签通过的 blob，拒绝外设备/篡改/改期；**纯本地、无网络/无国外 CDN**；license 状态只供商业壳读取，**不阻塞比分/journal**。
+- 新增 `tests/license-device-selftest.mjs`：设备 ID 重启稳定、valid/grace/expired/无缓存、外设备/坏签名/改期拒绝且不覆盖好缓存、重启离线读回。接入 core CI。本地全量 24 PASS。
+- 仍缺：vendor 签名发放流程、公钥内置、商业壳 gating UI、SBOM/许可证审计（P5/C）。发布仍 NO-GO。
