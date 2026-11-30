@@ -688,4 +688,5 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - 审计四类/优先级/人工验收（M1 断电soak、M2 断WAN真iPhone+真vMix、M3 安装回滚）见 `work/evidence-fixture/commercial/docs/AUDIT_2026-11-30.md`；发布仍 **NO-GO**。
 - P2 增量（commit ea2c777）：新增 `commercial/tests/desktop-host-selftest.mjs`（pair 审批→LAN 进球→Broadcast 反映→scoreboard→重启恢复）并接入 core CI。
 - P3 增量（commit 0d667a2）：新增 `commercial/director/engine-cue-reconciler.mjs`——以权威 event journal 为耐用 cue outbox，引擎 post-commit 与启动时串行派生 presentation cue 交给 director（读回确认+耐用 claim+所有权锁），vMix/director 失败不阻塞比分；新增集成自测并接入 core CI。本地全量 21 PASS/0 FAIL。
-- 提交以明确代理身份（Qwen Code Agent）署名，不冒充仓库所有者。CI 结果待查；真机 M1-M3 未关闭前不提升发布状态。
+- 提交以明确代理身份（Qwen Code Agent）署名，不冒充仓库所有者。
+- **真实 CI 证据（2026-11-30，经代理查询 GitHub Actions）**：HEAD f749d13 四个工作流均 completed/success——SAGI Commercial V1 Core Self Test（ubuntu+windows，含 desktop-host 与 engine-cue-reconciler 新自测）、Commercial Windows package、Commercial director、Commercial penalty undo。属 B 类（自动/CI 通过），非真机验收。真机 M1-M3 未关闭前不提升发布状态。
