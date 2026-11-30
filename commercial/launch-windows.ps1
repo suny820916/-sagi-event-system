@@ -1,5 +1,13 @@
 ﻿param([string]$NodePath = (Join-Path $PSScriptRoot 'runtime\node.exe'))
 
+# Surface startup failures instead of silently exiting under a hidden window.
+trap {
+    $detail = $_.Exception.Message + "`n" + $_.ScriptStackTrace
+    try { [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'startup-error.log'), $detail, [Text.UTF8Encoding]::new($false)) } catch {}
+    try { Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show($detail, 'SAGI 启动失败') } catch {}
+    exit 1
+}
+
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $form = New-Object Windows.Forms.Form
