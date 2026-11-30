@@ -19,7 +19,7 @@ function Add-Field($caption, $value, $top) {
     $form.Controls.Add($field)
     return $field
 }
-$home = Add-Field '主队（首次启动）' '' 20
+$homeBox = Add-Field '主队（首次启动）' '' 20
 $away = Add-Field '客队（首次启动）' '' 55
 $lan = Add-Field '本机局域网 IP' '127.0.0.1' 90
 $url = Add-Field '手机访问地址' '' 135
@@ -100,7 +100,7 @@ $start.Add_Click({
         $info.EnvironmentVariables['SAGI_DESKTOP_OPTIONS'] = (@{
             dataDir = (Join-Path $env:LOCALAPPDATA 'SAGI Broadcast\Match')
             lanHost = $lan.Text.Trim()
-            meta = @{ fixtureId = [guid]::NewGuid().ToString(); home = $home.Text; away = $away.Text }
+            meta = @{ fixtureId = [guid]::NewGuid().ToString(); home = $homeBox.Text; away = $away.Text }
         } | ConvertTo-Json -Compress -Depth 4)
         $script:sagiHost = [Diagnostics.Process]::Start($info)
         $reply = Read-HostReply

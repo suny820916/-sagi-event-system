@@ -41,8 +41,13 @@ try {
     }
     @'
 @echo off
-start "" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "%~dp0launch-windows.ps1"
+start "" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0launch-windows.ps1"
 '@ | Set-Content -LiteralPath (Join-Path $app 'Start SAGI Broadcast.cmd') -Encoding ASCII
+    @'
+@echo off
+rem Visible-console launcher for diagnosing startup problems.
+powershell.exe -NoProfile -NoExit -ExecutionPolicy Bypass -File "%~dp0launch-windows.ps1"
+'@ | Set-Content -LiteralPath (Join-Path $app 'Diagnose-Start.cmd') -Encoding ASCII
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
     # Windows Defender / AV may briefly lock the freshly-executed node.exe; retry the zip.
     $zipped = $false
