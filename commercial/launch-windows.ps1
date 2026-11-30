@@ -155,6 +155,15 @@ $btnAwayCrest.Add_Click({ Read-Crest 'away' })
 $btnExport = New-Object Windows.Forms.Button; $btnExport.Text = '导出比赛数据'; $btnExport.SetBounds(320, 66, 130, 26); $btnExport.FlatStyle = 'Flat'; $btnExport.BackColor = $C_PANEL; $btnExport.ForeColor = $C_TEXT; $btnExport.FlatAppearance.BorderColor = $C_LINE; $btnExport.Enabled = $false; $advPanel.Controls.Add($btnExport)
 $btnLicense = New-Object Windows.Forms.Button; $btnLicense.Text = '刷新授权状态'; $btnLicense.SetBounds(460, 66, 130, 26); $btnLicense.FlatStyle = 'Flat'; $btnLicense.BackColor = $C_PANEL; $btnLicense.ForeColor = $C_TEXT; $btnLicense.FlatAppearance.BorderColor = $C_LINE; $btnLicense.Enabled = $false; $advPanel.Controls.Add($btnLicense)
 $btnDiag = New-Object Windows.Forms.Button; $btnDiag.Text = '一键诊断包'; $btnDiag.SetBounds(600, 66, 130, 26); $btnDiag.FlatStyle = 'Flat'; $btnDiag.BackColor = $C_PANEL; $btnDiag.ForeColor = $C_TEXT; $btnDiag.FlatAppearance.BorderColor = $C_LINE; $btnDiag.Enabled = $false; $advPanel.Controls.Add($btnDiag)
+$null = Adv-Label '主队简称' 10 130 60
+$homeShortBox = New-Object Windows.Forms.TextBox; $homeShortBox.SetBounds(74, 128, 80, 22); $homeShortBox.BackColor = $C_BG; $homeShortBox.ForeColor = $C_TEXT; $homeShortBox.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($homeShortBox)
+$null = Adv-Label '客队简称' 164 130 60
+$awayShortBox = New-Object Windows.Forms.TextBox; $awayShortBox.SetBounds(228, 128, 80, 22); $awayShortBox.BackColor = $C_BG; $awayShortBox.ForeColor = $C_TEXT; $awayShortBox.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($awayShortBox)
+$null = Adv-Label '主副色' 318 130 50
+$homeSecBox = New-Object Windows.Forms.TextBox; $homeSecBox.SetBounds(372, 128, 70, 22); $homeSecBox.BackColor = $C_BG; $homeSecBox.ForeColor = $C_TEXT; $homeSecBox.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($homeSecBox)
+$null = Adv-Label '客副色' 452 130 50
+$awaySecBox = New-Object Windows.Forms.TextBox; $awaySecBox.SetBounds(506, 128, 70, 22); $awaySecBox.BackColor = $C_BG; $awaySecBox.ForeColor = $C_TEXT; $awaySecBox.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($awaySecBox)
+$btnTeams = New-Object Windows.Forms.Button; $btnTeams.Text = '保存球队设置'; $btnTeams.SetBounds(586, 126, 144, 26); $btnTeams.FlatStyle = 'Flat'; $btnTeams.BackColor = $C_PANEL; $btnTeams.ForeColor = $C_GREEN; $btnTeams.FlatAppearance.BorderColor = $C_LINE; $btnTeams.Enabled = $false; $advPanel.Controls.Add($btnTeams)
 $diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 162, 726, 44); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
 
 # ================= protocol =================
@@ -192,7 +201,7 @@ $lan.ReadOnly = $false
 
 function Set-RunningUI($on) {
     $btnPair.Enabled = $on; $btnVmixAdd.Enabled = $on; $btnVmixRefresh.Enabled = $on
-    $scoreOn.Enabled = $on; $scoreOff.Enabled = $on; $btnExport.Enabled = $on; $btnLicense.Enabled = $on; $btnDiag.Enabled = $on
+    $scoreOn.Enabled = $on; $scoreOff.Enabled = $on; $btnExport.Enabled = $on; $btnLicense.Enabled = $on; $btnDiag.Enabled = $on; $btnTeams.Enabled = $on
     $btnNew.Enabled = $on; $btnBegin.Enabled = $on; $btnEnd.Enabled = $on
     $btnStart.Enabled = -not $on
 }
@@ -229,6 +238,11 @@ $btnStart.Add_Click({
         $info.Arguments = '"' + (Join-Path $PSScriptRoot 'desktop-host.mjs') + '"'
         $info.UseShellExecute = $false; $info.CreateNoWindow = $true
         $info.RedirectStandardInput = $true; $info.RedirectStandardOutput = $true
+        # Force UTF-8 on the Node pipe; default zh-CN console encoding (GBK) garbles Chinese.
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        try { [Console]::InputEncoding = $utf8; [Console]::OutputEncoding = $utf8 } catch {}
+        try { $info.StandardOutputEncoding = $utf8 } catch {}
+        try { $info.StandardInputEncoding = $utf8 } catch {}
         $info.EnvironmentVariables['SAGI_DESKTOP_OPTIONS'] = (@{
             dataDir = (Join-Path $env:LOCALAPPDATA 'SAGI Broadcast\Match')
             lanHost = $lan.Text.Trim()
@@ -301,6 +315,19 @@ $btnDiag.Add_Click({
             $status.Text = '诊断包已保存（不含密钥）：' + $dialog.FileName
         }
     } catch { $status.Text = '诊断包生成失败：' + $_.Exception.Message }
+})
+$btnTeams.Add_Click({
+    try {
+        $teams = @{
+            home = @{ name = $homeBox.Text; shortName = $homeShortBox.Text; primaryColor = $homeColorBox.Text; secondaryColor = $homeSecBox.Text }
+            away = @{ name = $awayBox.Text; shortName = $awayShortBox.Text; primaryColor = $awayColorBox.Text; secondaryColor = $awaySecBox.Text }
+        }
+        if ($script:homeCrestData) { $teams.home.logo = $script:homeCrestData }
+        if ($script:awayCrestData) { $teams.away.logo = $script:awayCrestData }
+        $payload = @{ cmd = 'SET_TEAMS' } + $teams
+        $reply = Send-HostLine ($payload | ConvertTo-Json -Depth 6 -Compress)
+        $status.Text = '球队设置已保存到权威比赛状态，手机/广播自动同步。'
+    } catch { $status.Text = '保存球队设置失败：' + $_.Exception.Message }
 })
 $btnAdv.Add_Click({ $advPanel.Visible = -not $advPanel.Visible })
 $timer = New-Object Windows.Forms.Timer

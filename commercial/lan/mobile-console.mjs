@@ -84,7 +84,7 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
   <div class="paircard" id="pairCard"><h2>连接比赛</h2><p>与电脑同一 Wi‑Fi，输入电脑上的一次性配对码。</p><input id="code" inputmode="numeric" maxlength="6" placeholder="6 位配对码" autocomplete="off"><button id="pair">配对连接</button></div>
   <div id="mainMode" class="hidden" style="display:flex;flex-direction:column;gap:10px">
     <div class="scoreboard">
-      <div class="teams"><span class="tn"><i class="chip" id="homeChip"></i><span id="homeName">—</span></span><span class="tn"><span id="awayName">—</span><i class="chip" id="awayChip"></i></span></div>
+      <div class="teams"><span class="tn"><img id="homeLogo" alt="" style="display:none;width:22px;height:22px;object-fit:contain"><i class="chip" id="homeChip"></i><span id="homeName">—</span></span><span class="tn"><span id="awayName">—</span><i class="chip" id="awayChip"></i><img id="awayLogo" alt="" style="display:none;width:22px;height:22px;object-fit:contain"></span></div>
       <div class="sc"><span id="homeScore">0</span><span class="colon">:</span><span id="awayScore">0</span></div>
       <div class="clockline"><span id="clockBig">0:00</span><span id="periodLabel">—</span><button id="clockToggle">开始</button></div>
     </div>
@@ -200,6 +200,10 @@ async function sync(){
   el('homeScore').textContent=String(state.homeScore); el('awayScore').textContent=String(state.awayScore);
   paintTeam(el('goalHome'),el('homeChip'),el('homeName'),state.homeColor);
   paintTeam(el('goalAway'),el('awayChip'),el('awayName'),state.awayColor);
+  for(const [side,img] of [['home','homeLogo'],['away','awayLogo']]){
+    const crest=state[side+'Crest'];
+    if(crest){ el(img).src=crest; el(img).style.display='inline-block'; } else { el(img).style.display='none'; }
+  }
   const c=state.clock||{};
   let disp=c.elapsedSeconds||0; const half=(c.halfMinutes||45)*60;
   if(c.mode==='cumulative'){ if(state.period==='2H')disp+=half; else if(state.period==='ET1')disp+=90*60; else if(state.period==='ET2')disp+=(90+(c.halfMinutes||15))*60; }

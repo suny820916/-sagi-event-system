@@ -205,6 +205,12 @@ try {
   assert.equal(afterLateRetries.revision, finalRevision);
   assert.deepEqual(afterLateRetries.penalties.history.map(({ attemptId, side, outcome }) => ({ attemptId, side, outcome })), finalHistory);
   assert.equal(afterLateRetries.penalties.finished, true);
+  // UTF-8 team identity round-trip through the LAN gateway (no garbling).
+  const utf8 = await request('command', { commandId: 'utf8_teams_0001', expectedRevision: afterLateRetries.revision, type: 'SET_TEAMS', home: { name: '塔城地区', shortName: '塔城' }, away: { name: '和布克赛尔', shortName: '和布克赛尔' } });
+  assert.equal(utf8.status, 200, JSON.stringify(await utf8.json()));
+  const utf8State = (await (await request('state')).json()).state;
+  assert.equal(utf8State.home, '塔城地区');
+  assert.equal(utf8State.away, '和布克赛尔');
   await engine.close(); engine = null;
   assert.equal((await request('state')).status, 503);
   console.log('LAN ENGINE INTEGRATION PASS');

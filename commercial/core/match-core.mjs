@@ -47,8 +47,12 @@ function normalizeMeta(meta = {}) {
     away: requiredString(meta.away, "away"),
     homeColor: normalizeColor(meta.homeColor, "#1263c9"),
     awayColor: normalizeColor(meta.awayColor, "#aa421c"),
+    homeSecondary: normalizeColor(meta.homeSecondary, ""),
+    awaySecondary: normalizeColor(meta.awaySecondary, ""),
     homeCrest: normalizeCrest(meta.homeCrest),
     awayCrest: normalizeCrest(meta.awayCrest),
+    homeShort: String(meta.homeShort ?? "").trim(),
+    awayShort: String(meta.awayShort ?? "").trim(),
   };
 }
 
@@ -62,8 +66,12 @@ export function createInitialMatchState(meta) {
     away: m.away,
     homeColor: m.homeColor,
     awayColor: m.awayColor,
+    homeSecondary: m.homeSecondary,
+    awaySecondary: m.awaySecondary,
     homeCrest: m.homeCrest,
     awayCrest: m.awayCrest,
+    homeShort: m.homeShort,
+    awayShort: m.awayShort,
     revision: 0,
     sequence: 0,
     period: "PRE",
@@ -150,6 +158,10 @@ export function hydrateMatchState(raw) {
   next.awayColor = normalizeColor(raw.awayColor, "#aa421c");
   next.homeCrest = normalizeCrest(raw.homeCrest);
   next.awayCrest = normalizeCrest(raw.awayCrest);
+  next.homeSecondary = normalizeColor(raw.homeSecondary, "");
+  next.awaySecondary = normalizeColor(raw.awaySecondary, "");
+  next.homeShort = String(raw.homeShort ?? "").trim();
+  next.awayShort = String(raw.awayShort ?? "").trim();
   return next;
 }
 
@@ -260,7 +272,7 @@ export function applyCommand(currentState, command) {
   // Final results are immutable through ordinary controls. Historical IDs are
   // checked above so delayed mobile retries remain idempotent after full time.
   // Post-match MVP and presentation-only overlays remain available.
-  if (current.period === "FT" && !["MVP", "SET_SCOREBOARD", "CLEAR_EVENT", "NEW_MATCH", "REPLAY_LAST", "REPLAY_RETURN"].includes(type)) {
+  if (current.period === "FT" && !["MVP", "SET_SCOREBOARD", "CLEAR_EVENT", "NEW_MATCH", "REPLAY_LAST", "REPLAY_RETURN", "SET_TEAMS"].includes(type)) {
     throw new Error("MATCH_ALREADY_FINISHED");
   }
 
@@ -314,6 +326,18 @@ export function applyCommand(currentState, command) {
   } else if (type === "RESET_CLOCK") {
     state.clock.elapsedSeconds = 0;
     state.clock.running = false;
+  } else if (type === "SET_TEAMS") {
+    // Single authoritative team identity; Desktop writes, Mobile/Broadcast read.
+    for (const side of ["home", "away"]) {
+      const t = command[side];
+      if (!t || typeof t !== "object") throw new Error("INVALID_TEAMS");
+      if (typeof t.name !== "string" || !t.name.trim()) throw new Error("INVALID_TEAM_NAME");
+      state[side] = t.name.trim();
+      state[side + "Short"] = String(t.shortName ?? "").trim();
+      state[side + "Color"] = normalizeColor(t.primaryColor, side === "home" ? "#1263c9" : "#aa421c");
+      state[side + "Secondary"] = normalizeColor(t.secondaryColor, "");
+      if ("logo" in t) state[side + "Crest"] = normalizeCrest(t.logo);
+    }
   } else if (type === "SET_SCOREBOARD") {
     if ("visible" in command) state.scoreboardVisible = !!command.visible;
     if ("frozen" in command) state.scoreboardFrozen = !!command.frozen;

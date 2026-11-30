@@ -59,6 +59,20 @@ assert.equal(s.clock.elapsedSeconds, 0); assert.equal(s.clock.running, false);
 assert.throws(() => cmd(s, 'SET_STOPPAGE', { minutes: 99 }), /INVALID_STOPPAGE/);
 assert.throws(() => cmd(s, 'SET_CLOCK_CONFIG', { halfMinutes: 0, mode: 'cumulative' }), /INVALID_HALF_MINUTES/);
 
+// SET_TEAMS: single authoritative identity, Chinese names, colors, logo; score untouched.
+const scoreBefore = s.homeScore;
+s = cmd(s, 'SET_TEAMS', {
+  home: { name: '皇家马德里', shortName: '皇马', primaryColor: '#FFFFFF', secondaryColor: '#1E5EFF', logo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' },
+  away: { name: '巴塞罗那', shortName: '巴萨', primaryColor: '#A50044' },
+});
+assert.equal(s.home, '皇家马德里'); assert.equal(s.away, '巴塞罗那');
+assert.equal(s.homeShort, '皇马'); assert.equal(s.awayShort, '巴萨');
+assert.equal(s.homeColor, '#FFFFFF'); assert.equal(s.awayColor, '#A50044');
+assert.equal(s.homeSecondary, '#1E5EFF');
+assert.ok(s.homeCrest.startsWith('data:image/png'));
+assert.equal(s.homeScore, scoreBefore, 'team edit must not reset score');
+assert.throws(() => cmd(s, 'SET_TEAMS', { home: { name: '' }, away: { name: 'X' } }), /INVALID_TEAM_NAME/);
+
 // Replay control commands record markers / clear event.
 s = cmd(s, 'REPLAY_LAST');
 assert.equal(s.replayMarkers.length, 1);

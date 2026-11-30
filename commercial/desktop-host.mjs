@@ -68,6 +68,11 @@ try {
         } catch { reply({ ok: false, error: 'VMIX_ADD_INPUT_FAILED' }); }
         continue;
       }
+      if (msg && msg.cmd === 'SET_TEAMS') {
+        try { await engineCommand('SET_TEAMS', msg); reply({ ok: true, state: await engineState() }); }
+        catch (e) { reply({ ok: false, error: 'SET_TEAMS_FAILED:' + e.message }); }
+        continue;
+      }
       if (msg && msg.cmd === 'new-match') {
         try {
           const s = await engineState();

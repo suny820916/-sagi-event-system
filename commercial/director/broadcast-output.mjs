@@ -79,6 +79,9 @@ function draw(s){
  byId('home').textContent=s.home;byId('away').textContent=s.away;
  document.body.style.setProperty('--home',s.homeColor||'#1263c9');
  document.body.style.setProperty('--away',s.awayColor||'#aa421c');
+ const lum=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(String(h||''));if(!m)return 0;const n=parseInt(m[1],16);const f=c=>{c/=255;return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4)};return 0.2126*f(n>>16&255)+0.7152*f(n>>8&255)+0.0722*f(n&255);};
+ byId('home').style.color=lum(s.homeColor)>0.45?'#0a0c0e':'#ffffff';
+ byId('away').style.color=lum(s.awayColor)>0.45?'#0a0c0e':'#ffffff';
  if(s.homeCrest){byId('homeCrest').innerHTML='<img src="'+s.homeCrest+'" alt="">';}else{byId('homeCrest').textContent=(s.home||'').slice(0,1);}
  if(s.awayCrest){byId('awayCrest').innerHTML='<img src="'+s.awayCrest+'" alt="">';}else{byId('awayCrest').textContent=(s.away||'').slice(0,1);}
  byId('comp').textContent=s.competition||'';
@@ -149,6 +152,8 @@ export function serveBroadcastOutput(req, res, route, getState) {
       home: state.home, away: state.away, homeScore: state.homeScore, awayScore: state.awayScore,
       homeColor: state.homeColor, awayColor: state.awayColor, competition: state.competition,
       homeCrest: state.homeCrest, awayCrest: state.awayCrest,
+      homeShort: state.homeShort, awayShort: state.awayShort,
+      homeSecondary: state.homeSecondary, awaySecondary: state.awaySecondary,
       elapsed: state.clock.elapsedSeconds, visible: state.scoreboardVisible,
       halfMinutes: state.clock.halfMinutes, clockMode: state.clock.mode, stoppageMinutes: state.clock.stoppageMinutes, period: state.period,
       event: event && {
