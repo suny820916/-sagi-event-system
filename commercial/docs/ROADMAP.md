@@ -729,3 +729,8 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - 证据：`commercial/evidence/accept-real-vmix-2026-11-30.json`（ALL PASS）。在本机真实 vMix Pro 28.0.0.42 上：临时 Browser 输入加载 Broadcast Output→Cut 后**读回 active 确认上屏**→比分反映→Cut 回原 active=1→RemoveInput 还原（vMix 恢复 5 输入）；LAN 配对/进球/幂等/COMMAND_ID_CONFLICT；同数据目录重启恢复 score=1。
 - 边界（**仍 MANUAL，助手不可自验**）：真 iPhone Safari、物理断电、磁盘满、4h soak、断 WAN 保 LAN 的物理隔离、签名净机安装/升级/回滚。自验收仅覆盖本机可复现子集，不替代 M1/M2/M3。
 - 发现并修正验收脚本两处（commandId 须 ≥8 字符；vMix Cut/Remove 后需等待生效），产品代码无缺陷。发布仍 NO-GO。
+
+## 2026-11-30 — 30min soak 自验（M1 部分）+ 手机功能迭代
+- **soak 证据** `commercial/evidence/soak-30min-2026-11-30.json`：31min 连续 5247 命令（进球/牌/换人/时钟）+ 26 次受控重启，revision/比分/事件数一致性校验 **0 失败 ALL PASS=true**。属 M1 部分自验；4h soak/物理断电/磁盘满仍须真机。
+- 手机功能迭代（be3531d/9c087bf）：NEW_MATCH 清除上一场开新比赛（confirm+gateway allowlist）、点球五轮后 sudden-death 同轮一进一失自动判负（match-lifecycle-selftest）、REPLAY_LAST/REPLAY_RETURN 回放按钮、界面仿 V4.40 深色金绿分区。26 自测全 PASS；engine-lan 保留性测试改 14 轮全进以避开 auto-finish。
+- 手机回放目前仅记录标记+包装；真 vMix 回放切换接线为后续项。发布仍 NO-GO。
