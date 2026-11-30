@@ -123,7 +123,9 @@ try {
   const extra = [];
   for (let i = 0; i < 14; i++) {
     const side = i % 2 === 0 ? 'HOME' : 'AWAY';
-    const outcome = i % 3 === 0 ? 'MISSED' : 'SCORED';
+    // Keep the shootout tied so retention (not sudden-death) is what this loop exercises;
+    // sudden-death auto-finish is covered by match-lifecycle-selftest.
+    const outcome = 'SCORED';
     const id = 'extra_pen_' + String(i).padStart(4, '0');
     const response = await penalty(id, 10 + i, 'PENALTY_ATTEMPT', { side, outcome });
     assert.equal(response.status, 200, 'extra attempt ' + i);

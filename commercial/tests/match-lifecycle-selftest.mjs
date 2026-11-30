@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { createInitialMatchState, applyCommand } from '../core/match-core.mjs';
+
+let seq = 0;
+const cmd = (state, type, extra = {}) => applyCommand(state, { commandId: 'lc_' + String(seq++).padStart(6, '0'), type, ...extra }).state;
+
+// NEW_MATCH clears previous data and starts fresh with new teams.
+let s = createInitialMatchState({ fixtureId: 'old', home: '旧主', away: '旧客' });
+s = cmd(s, 'GOAL', { side: 'HOME' });
+assert.equal(s.homeScore, 1);
+const oldFixture = s.fixtureId;
+s = cmd(s, 'NEW_MATCH', { home: '新主', away: '新客', fixtureId: oldFixture });
+assert.equal(s.home, '新主'); assert.equal(s.away, '新客');
+assert.equal(s.homeScore, 0); assert.equal(s.eventLog.length, 0);
+assert.notEqual(s.fixtureId, oldFixture);
+assert.equal(s.period, 'PRE');
+
+// Penalties: 5 tied rounds then sudden death miss loses.
+s = cmd(s, 'START_PENALTIES');
+for (let i = 0; i < 5; i++) { s = cmd(s, 'PENALTY_ATTEMPT', { side: 'HOME', outcome: 'SCORED' }); s = cmd(s, 'PENALTY_ATTEMPT', { side: 'AWAY', outcome: 'SCORED' }); }
+assert.equal(s.penalties.home, 5); assert.equal(s.penalties.away, 5);
+assert.equal(s.penalties.finished, false, 'tied after 5 continues to sudden death');
+s = cmd(s, 'PENALTY_ATTEMPT', { side: 'HOME', outcome: 'SCORED' });
+assert.equal(s.penalties.finished, false, 'one side only taken, wait for pair');
+s = cmd(s, 'PENALTY_ATTEMPT', { side: 'AWAY', outcome: 'MISSED' });
+assert.equal(s.penalties.finished, true, 'sudden death miss decides');
+assert.equal(s.penalties.winner, 'HOME');
+assert.equal(s.period, 'FT');
+
+// After FT, further penalty attempts rejected but NEW_MATCH allowed.
+assert.throws(() => cmd(s, 'PENALTY_ATTEMPT', { side: 'HOME', outcome: 'SCORED' }), /MATCH_ALREADY_FINISHED/);
+s = cmd(s, 'NEW_MATCH', { home: '再主', away: '再客', fixtureId: s.fixtureId });
+assert.equal(s.homeScore, 0); assert.equal(s.penalties.finished, false);
+
+// Replay control commands record markers / clear event.
+s = cmd(s, 'REPLAY_LAST');
+assert.equal(s.replayMarkers.length, 1);
+assert.equal(s.lastEvent.type, 'REPLAY');
+s = cmd(s, 'REPLAY_RETURN');
+assert.equal(s.lastEvent, null);
+
+// End-of-5 differing score also finishes (no sudden death needed).
+let t = createInitialMatchState({ fixtureId: 't2', home: 'H', away: 'A' });
+t = cmd(t, 'START_PENALTIES');
+for (let i = 0; i < 4; i++) { t = cmd(t, 'PENALTY_ATTEMPT', { side: 'HOME', outcome: 'SCORED' }); t = cmd(t, 'PENALTY_ATTEMPT', { side: 'AWAY', outcome: 'SCORED' }); }
+t = cmd(t, 'PENALTY_ATTEMPT', { side: 'HOME', outcome: 'SCORED' });
+t = cmd(t, 'PENALTY_ATTEMPT', { side: 'AWAY', outcome: 'MISSED' });
+assert.equal(t.penalties.finished, true);
+assert.equal(t.penalties.winner, 'HOME');
+console.log('MATCH LIFECYCLE SELFTEST PASS');

@@ -64,6 +64,7 @@ export function createInitialMatchState(meta) {
       finished: false,
       home: 0,
       away: 0,
+      winner: null,
       history: [],
     },
     eventLog: [],
@@ -114,6 +115,7 @@ export function hydrateMatchState(raw) {
     finished: !!raw.penalties?.finished,
     home: asNonNegativeInt(raw.penalties?.home),
     away: asNonNegativeInt(raw.penalties?.away),
+    winner: raw.penalties?.winner === "HOME" || raw.penalties?.winner === "AWAY" ? raw.penalties.winner : null,
     history: Array.isArray(raw.penalties?.history) ? clone(raw.penalties.history) : [],
   };
   next.scoreboardVisible = !!raw.scoreboardVisible;
@@ -228,7 +230,7 @@ export function applyCommand(currentState, command) {
   // Final results are immutable through ordinary controls. Historical IDs are
   // checked above so delayed mobile retries remain idempotent after full time.
   // Post-match MVP and presentation-only overlays remain available.
-  if (current.period === "FT" && !["MVP", "SET_SCOREBOARD", "CLEAR_EVENT"].includes(type)) {
+  if (current.period === "FT" && !["MVP", "SET_SCOREBOARD", "CLEAR_EVENT", "NEW_MATCH", "REPLAY_LAST", "REPLAY_RETURN"].includes(type)) {
     throw new Error("MATCH_ALREADY_FINISHED");
   }
 
@@ -304,6 +306,16 @@ export function applyCommand(currentState, command) {
       attemptId: attempt.attemptId,
     });
     recordEvent(state, event);
+    // Sudden death: once both sides have taken >=5 and equal attempts, a differing
+    // score decides the winner immediately (a miss in a tied sudden-death round loses).
+    const takenHome = state.penalties.history.filter(a => a.side === "HOME").length;
+    const takenAway = state.penalties.history.filter(a => a.side === "AWAY").length;
+    if (takenHome >= 5 && takenAway >= 5 && takenHome === takenAway && state.penalties.home !== state.penalties.away) {
+      state.penalties.finished = true;
+      state.penalties.winner = state.penalties.home > state.penalties.away ? "HOME" : "AWAY";
+      state.period = "FT";
+      state.clock.running = false;
+    }
   } else if (type === "UNDO_PENALTY_ATTEMPT") {
     if (state.period !== "PEN" || !state.penalties.started || state.penalties.finished) throw new Error("INVALID_PENALTY_LIFECYCLE");
     const attemptId = requiredString(command.attemptId, "attemptId");
@@ -322,9 +334,25 @@ export function applyCommand(currentState, command) {
     if (state.period !== "PEN" || !state.penalties.started || state.penalties.finished) throw new Error("INVALID_PENALTY_LIFECYCLE");
     state.penalties.started = true;
     state.penalties.finished = true;
+    state.penalties.winner = state.penalties.home === state.penalties.away ? null : (state.penalties.home > state.penalties.away ? "HOME" : "AWAY");
     state.period = "FT";
     state.clock.running = false;
   } else if (type === "CLEAR_EVENT") {
+    state.lastEvent = null;
+  } else if (type === "NEW_MATCH") {
+    const home = requiredString(command.home, "home");
+    const away = requiredString(command.away, "away");
+    const fresh = createInitialMatchState({
+      fixtureId: typeof command.newFixtureId === "string" && command.newFixtureId ? command.newFixtureId : `${state.fixtureId}:new:${state.revision + 1}`,
+      home, away, competition: command.competition ?? state.competition,
+    });
+    Object.assign(state, fresh);
+  } else if (type === "REPLAY_LAST") {
+    const marker = { type: "REPLAY", sequence: state.sequence + 1, createdAt: new Date().toISOString() };
+    state.replayMarkers.push(marker);
+    event = makeEvent(state, command, "REPLAY", { marker: marker.sequence });
+    recordEvent(state, event);
+  } else if (type === "REPLAY_RETURN") {
     state.lastEvent = null;
   } else {
     throw new Error("UNSUPPORTED_COMMAND");

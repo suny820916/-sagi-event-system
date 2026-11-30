@@ -62,5 +62,8 @@ jobs:
       - name: Run vendor license issue tool roundtrip self-test
         run: node commercial/tests/license-issue-selftest.mjs
 
+      - name: Run match lifecycle (new match / sudden death / replay) self-test
+        run: node commercial/tests/match-lifecycle-selftest.mjs
+
       - name: Measure durable checkpoint storage and recovery
         run: node commercial/tests/storage-checkpoint-benchmark.mjs
