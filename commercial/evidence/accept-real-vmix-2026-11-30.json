@@ -1,0 +1,53 @@
+{
+  "startedAt": "2026-11-30T04:02:50.598Z",
+  "checks": [
+    {
+      "name": "lan-goal",
+      "pass": true,
+      "detail": "score=1"
+    },
+    {
+      "name": "lan-idempotent",
+      "pass": true
+    },
+    {
+      "name": "lan-command-id-conflict",
+      "pass": true
+    },
+    {
+      "name": "vmix-addinput-accepted",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "vmix-temp-input-present",
+      "pass": true,
+      "detail": "number=6"
+    },
+    {
+      "name": "vmix-readback-onair",
+      "pass": true,
+      "detail": "active=6"
+    },
+    {
+      "name": "broadcast-reflects-goal",
+      "pass": true
+    },
+    {
+      "name": "vmix-restore-original",
+      "pass": true,
+      "detail": "active=1"
+    },
+    {
+      "name": "vmix-temp-removed",
+      "pass": true
+    },
+    {
+      "name": "restart-recovery",
+      "pass": true,
+      "detail": "score=1"
+    }
+  ],
+  "finishedAt": "2026-11-30T04:02:52.698Z",
+  "allPass": true
+}

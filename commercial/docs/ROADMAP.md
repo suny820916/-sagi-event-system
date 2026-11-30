@@ -724,3 +724,8 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - 新增 `tests/license-issue-selftest.mjs`：keygen→issue→install→licensed；外设备 license 拒绝。接入 core CI。
 - desktop-host 新增 `license` 命令（公钥来自 SAGI_VENDOR_PUBLIC_KEY_PEM 或随包 vendor-public.pem；缺省 unlicensed/NO_PUBLIC_KEY）；launch-windows GUI「刷新授权状态」+启动时显示，**仅显示不阻塞比赛**。
 - 本地全量 25 PASS；GUI PS 解析通过。仍缺：真实 vendor 私钥保管/公钥内置、gating 限制商业功能策略、法务签认。发布仍 NO-GO。
+
+## 2026-11-30 — 助手自验收（本机真实 vMix，可自验子集）
+- 证据：`commercial/evidence/accept-real-vmix-2026-11-30.json`（ALL PASS）。在本机真实 vMix Pro 28.0.0.42 上：临时 Browser 输入加载 Broadcast Output→Cut 后**读回 active 确认上屏**→比分反映→Cut 回原 active=1→RemoveInput 还原（vMix 恢复 5 输入）；LAN 配对/进球/幂等/COMMAND_ID_CONFLICT；同数据目录重启恢复 score=1。
+- 边界（**仍 MANUAL，助手不可自验**）：真 iPhone Safari、物理断电、磁盘满、4h soak、断 WAN 保 LAN 的物理隔离、签名净机安装/升级/回滚。自验收仅覆盖本机可复现子集，不替代 M1/M2/M3。
+- 发现并修正验收脚本两处（commandId 须 ≥8 字符；vMix Cut/Remove 后需等待生效），产品代码无缺陷。发布仍 NO-GO。
