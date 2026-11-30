@@ -707,3 +707,9 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - desktop-host 新增 `export` 操作符命令；launch-windows.ps1 GUI 新增「导出比赛数据」按钮（SaveFileDialog 存 UTF-8 JSON）。
 - desktop-host-selftest 扩展：export 返回完整 eventLog/replayMarkers + 未认证 401。本地全量 22 PASS；GUI 脚本 PowerShell 解析通过。
 - 导出 GUI 真机点击验证归 M2/M3；端点/协议为 B 类自动证据。发布仍 NO-GO。
+
+## 2026-11-30 — P4 版本化安装/升级/回滚（非人工部分）
+- 新增 `tools/install-windows.ps1`：版本化安装到 `versions/<id>`+install-manifest.json，`current` junction 指向当前版，保留旧版并记 previous.txt，根部 Start cmd 走 current；拒绝覆盖非 junction current。
+- 新增 `tools/rollback-windows.ps1`：回指 previous 版本（单步），不删任何版本目录。junction 删除用 .NET Directory.Delete(false) 避免 PS5.1 误递归。
+- 新增 `tests/upgrade-rollback-selftest.mjs`（Node 驱动，避开 PS stdin 编码问题）：install v1→进球→upgrade v2（current/previous 正确）→状态持久→rollback v1→状态持久；非 Windows 跳过。接入 core CI。本地全量 23 PASS。
+- 签名安装/真实升级/回滚/离线启动仍归 M3（MANUAL）。发布仍 NO-GO。
