@@ -23,7 +23,7 @@ $C_GOLD = [Drawing.Color]::FromArgb(216,181,91)
 
 $form = New-Object Windows.Forms.Form
 $form.Text = 'SAGI BROADCAST'
-$form.ClientSize = New-Object Drawing.Size(780, 620)
+$form.ClientSize = New-Object Drawing.Size(780, 668)
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $form.BackColor = $C_BG
@@ -114,7 +114,7 @@ $status = New-Label '首次使用：填写球队后点「启动 / 继续上次�
 # ---- 高级设置 (toggle) ----
 $btnAdv = New-Button '高级设置 / 技术信息' 16 408 180 28 $C_MUT
 $advPanel = New-Object Windows.Forms.Panel
-$advPanel.SetBounds(16, 442, 748, 164); $advPanel.BackColor = $C_PANEL; $advPanel.BorderStyle = 'FixedSingle'; $advPanel.Visible = $false
+$advPanel.SetBounds(16, 442, 748, 212); $advPanel.BackColor = $C_PANEL; $advPanel.BorderStyle = 'FixedSingle'; $advPanel.Visible = $false
 $form.Controls.Add($advPanel)
 function Adv-Label($text, $x, $y, $w) { $l = New-Object Windows.Forms.Label; $l.Text = $text; $l.SetBounds($x, $y, $w, 20); $l.ForeColor = $C_MUT; $advPanel.Controls.Add($l); return $l }
 function Adv-Text($x, $y, $w, $value) { $t = New-Object Windows.Forms.TextBox; $t.SetBounds($x, $y, $w, 22); $t.Text = $value; $t.ReadOnly = $true; $t.BackColor = $C_BG; $t.ForeColor = $C_TEXT; $t.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($t); return $t }
@@ -130,9 +130,31 @@ $null = Adv-Label '主摄像机输入号' 320 70 100
 $camInput = New-Object Windows.Forms.TextBox; $camInput.SetBounds(424, 68, 40, 22); $camInput.Text = '1'; $camInput.BackColor = $C_BG; $camInput.ForeColor = $C_TEXT; $camInput.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($camInput)
 $null = Adv-Label '副' 470 70 20
 $cam2Input = New-Object Windows.Forms.TextBox; $cam2Input.SetBounds(492, 68, 40, 22); $cam2Input.Text = '2'; $cam2Input.BackColor = $C_BG; $cam2Input.ForeColor = $C_TEXT; $cam2Input.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($cam2Input)
+$null = Adv-Label '主队色' 10 100 50
+$homeColorBox = New-Object Windows.Forms.TextBox; $homeColorBox.SetBounds(64, 98, 80, 22); $homeColorBox.Text = '#1263c9'; $homeColorBox.BackColor = $C_BG; $homeColorBox.ForeColor = $C_TEXT; $homeColorBox.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($homeColorBox)
+$null = Adv-Label '客队色' 160 100 50
+$awayColorBox = New-Object Windows.Forms.TextBox; $awayColorBox.SetBounds(214, 98, 80, 22); $awayColorBox.Text = '#aa421c'; $awayColorBox.BackColor = $C_BG; $awayColorBox.ForeColor = $C_TEXT; $awayColorBox.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($awayColorBox)
+$script:homeCrestData = ''; $script:awayCrestData = ''
+$btnHomeCrest = New-Object Windows.Forms.Button; $btnHomeCrest.Text = '主队徽…'; $btnHomeCrest.SetBounds(320, 96, 90, 26); $btnHomeCrest.FlatStyle = 'Flat'; $btnHomeCrest.BackColor = $C_PANEL; $btnHomeCrest.ForeColor = $C_TEXT; $btnHomeCrest.FlatAppearance.BorderColor = $C_LINE; $advPanel.Controls.Add($btnHomeCrest)
+$btnAwayCrest = New-Object Windows.Forms.Button; $btnAwayCrest.Text = '客队徽…'; $btnAwayCrest.SetBounds(420, 96, 90, 26); $btnAwayCrest.FlatStyle = 'Flat'; $btnAwayCrest.BackColor = $C_PANEL; $btnAwayCrest.ForeColor = $C_TEXT; $btnAwayCrest.FlatAppearance.BorderColor = $C_LINE; $advPanel.Controls.Add($btnAwayCrest)
+$crestLabel = New-Object Windows.Forms.Label; $crestLabel.SetBounds(520, 100, 216, 22); $crestLabel.ForeColor = $C_MUT; $crestLabel.Text = '未选队徽'; $advPanel.Controls.Add($crestLabel)
+function Read-Crest($which) {
+    $dlg = New-Object Windows.Forms.OpenFileDialog
+    $dlg.Filter = '队徽图片|*.png;*.jpg;*.jpeg;*.webp'
+    if ($dlg.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { return }
+    $bytes = [IO.File]::ReadAllBytes($dlg.FileName)
+    if ($bytes.Length -gt 150000) { $status.Text = '队徽文件过大（>150KB），请压缩。'; return }
+    $ext = [IO.Path]::GetExtension($dlg.FileName).ToLower()
+    $mime = if ($ext -eq '.png') { 'image/png' } elseif ($ext -eq '.webp') { 'image/webp' } else { 'image/jpeg' }
+    $data = 'data:' + $mime + ';base64,' + [Convert]::ToBase64String($bytes)
+    if ($which -eq 'home') { $script:homeCrestData = $data } else { $script:awayCrestData = $data }
+    $crestLabel.Text = '已选：' + [IO.Path]::GetFileName($dlg.FileName)
+}
+$btnHomeCrest.Add_Click({ Read-Crest 'home' })
+$btnAwayCrest.Add_Click({ Read-Crest 'away' })
 $btnExport = New-Object Windows.Forms.Button; $btnExport.Text = '导出比赛数据'; $btnExport.SetBounds(320, 66, 130, 26); $btnExport.FlatStyle = 'Flat'; $btnExport.BackColor = $C_PANEL; $btnExport.ForeColor = $C_TEXT; $btnExport.FlatAppearance.BorderColor = $C_LINE; $btnExport.Enabled = $false; $advPanel.Controls.Add($btnExport)
 $btnLicense = New-Object Windows.Forms.Button; $btnLicense.Text = '刷新授权状态'; $btnLicense.SetBounds(460, 66, 130, 26); $btnLicense.FlatStyle = 'Flat'; $btnLicense.BackColor = $C_PANEL; $btnLicense.ForeColor = $C_TEXT; $btnLicense.FlatAppearance.BorderColor = $C_LINE; $btnLicense.Enabled = $false; $advPanel.Controls.Add($btnLicense)
-$diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 100, 726, 52); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
+$diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 162, 726, 44); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
 
 # ================= protocol =================
 function Read-HostReply {
@@ -205,7 +227,7 @@ $btnStart.Add_Click({
             dataDir = (Join-Path $env:LOCALAPPDATA 'SAGI Broadcast\Match')
             lanHost = $lan.Text.Trim()
             vmix = @{ host = '127.0.0.1'; port = 8088; programInput = $camInput.Text.Trim(); cameras = @{ MAIN = $camInput.Text.Trim(); SECOND = $cam2Input.Text.Trim() } }
-            meta = @{ fixtureId = [guid]::NewGuid().ToString(); home = $homeBox.Text; away = $awayBox.Text }
+            meta = @{ fixtureId = [guid]::NewGuid().ToString(); home = $homeBox.Text; away = $awayBox.Text; homeColor = $homeColorBox.Text.Trim(); awayColor = $awayColorBox.Text.Trim(); homeCrest = $script:homeCrestData; awayCrest = $script:awayCrestData }
         } | ConvertTo-Json -Compress -Depth 4)
         $script:sagiHost = [Diagnostics.Process]::Start($info)
         $reply = Read-HostReply
