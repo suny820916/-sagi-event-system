@@ -126,6 +126,8 @@ $null = Adv-Label 'Broadcast 地址' 10 40 90
 $broadcastUrl = Adv-Text 106 38 630 ''
 $null = Adv-Label 'vMix API' 10 70 80
 $vmixApi = Adv-Text 96 68 200 'http://127.0.0.1:8088'
+$null = Adv-Label '主摄像机输入号' 320 70 100
+$camInput = New-Object Windows.Forms.TextBox; $camInput.SetBounds(424, 68, 60, 22); $camInput.Text = '1'; $camInput.BackColor = $C_BG; $camInput.ForeColor = $C_TEXT; $camInput.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($camInput)
 $btnExport = New-Object Windows.Forms.Button; $btnExport.Text = '导出比赛数据'; $btnExport.SetBounds(320, 66, 130, 26); $btnExport.FlatStyle = 'Flat'; $btnExport.BackColor = $C_PANEL; $btnExport.ForeColor = $C_TEXT; $btnExport.FlatAppearance.BorderColor = $C_LINE; $btnExport.Enabled = $false; $advPanel.Controls.Add($btnExport)
 $btnLicense = New-Object Windows.Forms.Button; $btnLicense.Text = '刷新授权状态'; $btnLicense.SetBounds(460, 66, 130, 26); $btnLicense.FlatStyle = 'Flat'; $btnLicense.BackColor = $C_PANEL; $btnLicense.ForeColor = $C_TEXT; $btnLicense.FlatAppearance.BorderColor = $C_LINE; $btnLicense.Enabled = $false; $advPanel.Controls.Add($btnLicense)
 $diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 100, 726, 52); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
@@ -200,6 +202,7 @@ $btnStart.Add_Click({
         $info.EnvironmentVariables['SAGI_DESKTOP_OPTIONS'] = (@{
             dataDir = (Join-Path $env:LOCALAPPDATA 'SAGI Broadcast\Match')
             lanHost = $lan.Text.Trim()
+            vmix = @{ host = '127.0.0.1'; port = 8088; programInput = $camInput.Text.Trim() }
             meta = @{ fixtureId = [guid]::NewGuid().ToString(); home = $homeBox.Text; away = $awayBox.Text }
         } | ConvertTo-Json -Compress -Depth 4)
         $script:sagiHost = [Diagnostics.Process]::Start($info)
