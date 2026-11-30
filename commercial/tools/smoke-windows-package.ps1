@@ -19,6 +19,8 @@ function Invoke-PackedHost($duplicate) {
     $start.RedirectStandardOutput = $true
     $start.EnvironmentVariables['SAGI_DESKTOP_OPTIONS'] = @{
         dataDir = $fixture
+        port = 0
+        lanPort = 0
         meta = @{ fixtureId = 'pack-smoke'; home = 'Home'; away = 'Away' }
     } | ConvertTo-Json -Compress
     $start.CreateNoWindow = $true
