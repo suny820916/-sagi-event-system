@@ -6,6 +6,7 @@ import { applyCommand, createInitialMatchState, hydrateMatchState } from "./matc
 import { createMatchClock } from "./match-clock.mjs";
 import { FileMatchStore } from "./file-store.mjs";
 import { serveBroadcastOutput } from "../director/broadcast-output.mjs";
+import { createEngineCueReconciler } from "../director/engine-cue-reconciler.mjs";
 import { readVMixStatus } from "./vmix-status.mjs";
 
 const safeEqual=(a,b)=>{const x=Buffer.from(String(a??"")),y=Buffer.from(String(b??""));return x.length===y.length&&timingSafeEqual(x,y)};
@@ -13,7 +14,7 @@ function send(res,status,data){const body=JSON.stringify(data);res.writeHead(sta
 async function readJson(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>65536)throw new Error("PAYLOAD_TOO_LARGE");chunks.push(chunk)}const data=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("INVALID_BODY");return data}
 
 /** Local-first authoritative match API. Bind loopback unless LAN is explicitly configured. */
-export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,token=randomBytes(32).toString("hex"),vmixAdapter=null,broadcastRoute,clockNow,checkpointIntervalMs=15000,store=dataDir?new FileMatchStore(dataDir):null,cueReconciler=null}={}){
+export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,token=randomBytes(32).toString("hex"),vmixAdapter=null,broadcastRoute,clockNow,checkpointIntervalMs=15000,store=dataDir?new FileMatchStore(dataDir):null,cueReconciler=null,director=null,programInput=null}={}){
   if(!store)throw new Error("STORE_REQUIRED");
   if(typeof token!=="string"||token.length<32)throw new Error("WEAK_TOKEN");
   if(!Number.isSafeInteger(checkpointIntervalMs)||checkpointIntervalMs<0)throw new Error("INVALID_CHECKPOINT_INTERVAL");
@@ -29,8 +30,10 @@ export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,to
   state=hydrateMatchState(state);
   const clock=createMatchClock(state.clock, clockNow ? {now:clockNow} : {});
   const liveState=()=>{const {recoveryPending,...currentClock}=clock.read();return {...state,clock:currentClock,clockRecoveryPending:recoveryPending}};
+  // Durable cue outbox: prefer an injected reconciler, else build one over a supplied director.
+  const reconciler=cueReconciler??((director&&typeof programInput==="string"&&programInput.trim())?createEngineCueReconciler({director,programInput,getState:liveState}):null);
   // Replay any unclaimed presentation cues from the recovered journal (durable outbox).
-  if(!store.journalError){try{cueReconciler?.reconcile()}catch{}}
+  if(!store.journalError){try{reconciler?.reconcile()}catch{}}
   let queue=Promise.resolve();
   let checkpointWarning=null;
   let checkpointPending=false;
@@ -81,7 +84,7 @@ export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,to
           if(explicitClock)clock.set(state.clock);
           // Durable cue outbox: derive presentation cues from the committed journal.
           // Fire-and-forget; director/vMix failure must never block scoring.
-          try{cueReconciler?.reconcile()}catch{}
+          try{reconciler?.reconcile()}catch{}
         }
         return{status:200,body:{duplicate:result.duplicate,event:result.event,state:liveState()}}
       });
@@ -94,8 +97,9 @@ export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,to
   const timer=checkpointIntervalMs ? setInterval(checkpoint,checkpointIntervalMs) : null;
   timer?.unref();
   let closing;
-  return {server,token,address:server.address(),close:()=>closing ??= (async()=>{
+  return {server,token,address:server.address(),cueReconciler:reconciler,close:()=>closing ??= (async()=>{
     if(timer)clearInterval(timer);
+    try{director?.cancel?.()}catch{}
     await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
     await queue;
     await checkpoint();
