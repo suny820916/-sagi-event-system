@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAGI BROADCAST Commercial V1.0 使用说明书（预览版）</title>
+<style>
+:root{--ink:#1a2230;--mut:#5a6678;--acc:#0f6b4f;--line:#d8dee8;--bg:#f6f8fa;--card:#fff}
+*{box-sizing:border-box}body{margin:0;font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px 80px}
+header{background:linear-gradient(135deg,#0b3d2e,#0f6b4f);color:#fff;border-radius:16px;padding:28px 26px;margin-bottom:24px}
+header h1{margin:0 0 6px;font-size:26px}header p{margin:2px 0;opacity:.92}
+.badge{display:inline-block;background:#ffd75e;color:#4a3a00;border-radius:999px;padding:2px 12px;font-weight:700;font-size:13px;margin-top:8px}
+nav{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:24px}
+nav a{color:var(--acc);text-decoration:none;margin-right:14px;white-space:nowrap}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+h2{font-size:20px;margin:0 0 10px;color:var(--acc);border-left:4px solid var(--acc);padding-left:10px}
+h3{font-size:16px;margin:16px 0 6px}
+ol,ul{padding-left:22px}li{margin:4px 0}
+code,kbd{background:#eef2f6;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-family:Consolas,monospace;font-size:14px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#eef4f1}
+.warn{background:#fff6e0;border:1px solid #e8c76a;border-radius:10px;padding:10px 14px;margin:10px 0}
+.tip{background:#e8f4ee;border:1px solid #9ecfb4;border-radius:10px;padding:10px 14px;margin:10px 0}
+.mut{color:var(--mut)}
+</style></head><body><div class="wrap">
+<header><h1>SAGI BROADCAST Commercial V1.0</h1><p>足球赛事本地导播系统 · 使用说明书</p><p>离线优先 · 手机 LAN 控制 · vMix 上屏 · 崩溃恢复</p><span class="badge">预览版 · NOT FOR SALE · 仅供验收测试</span></header>
+<nav><a href="#s1">1 安装启动</a><a href="#s2">2 连接 vMix</a><a href="#s3">3 手机配对</a><a href="#s4">4 比赛控制</a><a href="#s5">5 点球大战</a><a href="#s6">6 导出/恢复</a><a href="#s7">7 升级回滚</a><a href="#s8">8 故障排查</a><a href="#s9">9 验收边界</a></nav>
+
+<section id="s1"><h2>1 安装与启动</h2>
+<ol><li>解压 <code>SAGI_Commercial_V1.0_preview.zip</code> 到任意目录（如 <code>D:\SAGI</code>）。包内已含 Node 运行时，<b>无需另装 Node</b>。</li>
+<li>双击 <code>SAGI Broadcast\Start SAGI Broadcast.cmd</code>，打开「SAGI BROADCAST 本地控制」窗口。</li>
+<li>首次启动填写 <b>主队 / 客队</b> 名称。</li>
+<li><b>本机局域网 IP</b>：填电脑的 LAN IP（如 <code>192.168.1.22</code>）。<span class="warn">不要填 127.0.0.1，否则手机无法访问。</span></li>
+<li>点 <b>启动本地服务</b>。窗口显示「手机访问地址」与「vMix 浏览器输入」两个 URL。</li></ol>
+<div class="tip">比赛数据保存在 <code>%LOCALAPPDATA%\SAGI Broadcast\Match</code>。已有比赛重新打开会自动恢复，无需重填球队。</div>
+<h3>系统要求</h3><table><tr><th>项目</th><th>要求</th></tr><tr><td>操作系统</td><td>Windows 10/11 x64</td></tr><tr><td>vMix</td><td>26+（本预览在 Pro 28 验证），开启 Web Controller（默认 8088）</td></tr><tr><td>网络</td><td>电脑与手机同一局域网/Wi‑Fi；<b>断外网仍可比赛</b></td></tr><tr><td>手机</td><td>任意现代浏览器（iPhone Safari / Android Chrome）</td></tr></table>
+</section>
+
+<section id="s2"><h2>2 连接 vMix 上屏</h2>
+<ol><li>在 vMix 中 <b>Add Input → Browser</b>，URL 填控制台「vMix 浏览器输入」地址，尺寸 <code>1920×1080</code>。</li>
+<li>该输入为<b>透明</b>比分/事件包装：可放到 Overlay 叠加在现有 Program 上，或直接 Cut 切换。</li>
+<li>控制台 <b>显示比分牌 / 隐藏比分牌</b> 控制是否上屏。</li>
+<li>进球/红黄牌/点球会在包装上自动播放动画；无事件时仅显示比分与计时。</li></ol>
+<div class="tip">vMix 故障或断开<b>不会阻塞</b>比分与事件记录；恢复后包装自动重连（同地址）。</div>
+</section>
+
+<section id="s3"><h2>3 手机配对与控制</h2>
+<ol><li>手机连同一 Wi‑Fi，浏览器打开「手机访问地址」。</li>
+<li>电脑点 <b>批准手机配对</b>，得到一次性 6 位配对码。</li>
+<li>手机输入配对码 → <b>配对</b>。成功后显示比分与计时，按钮解锁。</li></ol>
+<div class="warn">配对码一次性、会过期；同一会话可吊销。手机离开局域网后需重新配对。</div>
+<h3>手机按钮</h3><table><tr><th>按钮</th><th>作用</th></tr><tr><td>主队进球 / 客队进球</td><td>比分 +1 并触发 GOAL 包装</td></tr><tr><td>开始计时 / 暂停计时</td><td>比赛时钟运行/暂停</td></tr><tr><td>主/客队黄牌、红牌</td><td>记录牌事件（需填球员号码）</td></tr><tr><td>主/客队换人</td><td>填「球员号码」(下) 与「换上号码」(上)</td></tr><tr><td>阶段下拉</td><td>赛前/上半场/中场/下半场/加时/全场结束</td></tr><tr><td>同步比分</td><td>手动拉取权威状态</td></tr><tr><td>重试原指令</td><td>丢失响应时重发同一命令（幂等，不重复计分）</td></tr></table>
+</section>
+
+<section id="s4"><h2>4 比赛控制与状态一致</h2>
+<ul><li><b>权威状态</b>在电脑本地引擎；手机与电脑共享同一状态，手机每 2s 自动同步。</li>
+<li>所有命令<b>幂等</b>：重复 commandId 不重复计分；复用 ID 改内容会被拒绝（409）。</li>
+<li>断外网不影响 LAN 控制与记录。</li>
+<li>电脑异常退出后重开自动恢复比分/事件/点球。</li></ul>
+<div class="warn">手机若提示「结果待确认」，请点<b>重试原指令</b>或「同步比分」核对，<b>不要</b>重新点进球，以免混淆（系统仍会防重复）。</div>
+</section>
+
+<section id="s5"><h2>5 点球大战</h2>
+<ol><li>常规时间结束后，手机阶段选「点球大战」或点 <b>开始点球大战</b>。</li>
+<li>按顺序点 <b>主/客队罚进 / 罚失</b>；包装显示逐轮 ●/○ 与比分。</li>
+<li><b>撤销最后一次罚球</b> 可回退误操作。</li>
+<li>点 <b>结束点球大战</b> 锁定结果；结束后普通控制不可再改比分。</li></ol>
+</section>
+
+<section id="s6"><h2>6 导出与恢复</h2>
+<h3>导出比赛数据</h3><p>电脑点 <b>导出比赛数据</b> → 选择位置保存 JSON，含完整 <code>eventLog</code>（进球/牌/换人/比分修正）、<code>replayMarkers</code>、点球历史、比分与时钟。</p>
+<h3>崩溃恢复</h3><ul><li>重开软件自动从 journal 恢复最近完整状态。</li><li>若检测到日志损坏（torn tail），引擎进入「需恢复」保护态并拒绝新命令，<b>重启</b>后按提示处理；不会静默丢事件。</li></ul>
+</section>
+
+<section id="s7"><h2>7 升级与回滚（管理员）</h2>
+<ul><li><code>tools\install-windows.ps1 -AppSource &lt;新包目录&gt; -InstallRoot &lt;安装根&gt; -VersionId &lt;版本&gt;</code>：版本化安装，<code>current</code> 指向新版，旧版保留。</li>
+<li><code>tools\rollback-windows.ps1 -InstallRoot &lt;安装根&gt;</code>：单步回滚到上一版，不删任何版本。</li>
+<li>比赛数据目录独立于安装目录，升级/回滚<b>不丢比赛</b>。</li></ul>
+<div class="warn">预览包未签名；正式签名安装/净机升级/回滚属发布验收项（M3），尚未认证。</div>
+</section>
+
+<section id="s8"><h2>8 故障排查</h2>
+<table><tr><th>现象</th><th>处理</th></tr><tr><td>手机打不开页面</td><td>确认同一 Wi‑Fi、电脑 LAN IP 填写正确、防火墙放行；勿用 127.0.0.1。</td></tr><tr><td>配对失败/过期</td><td>电脑重新「批准手机配对」，手机用新码。</td></tr><tr><td>vMix 无画面</td><td>核对 Browser 输入 URL 与 1920×1080；确认该输入在 Program/Overlay。</td></tr><tr><td>比分不上屏</td><td>电脑点「显示比分牌」。</td></tr><tr><td>手机按钮灰</td><td>状态过旧/未配对/有待确认指令；先「同步比分」或「重试原指令」。</td></tr><tr><td>重开后拒绝命令</td><td>引擎恢复保护态；按提示重启/恢复，勿强行覆盖数据目录。</td></tr></table>
+</section>
+
+<section id="s9"><h2>9 预览版边界与验收</h2>
+<ul><li>本包为<b>预览/验收版，未签名、未授权销售</b>；授权状态默认「未授权」，<b>不影响比赛进行</b>（仅显示）。</li>
+<li>已验证：LAN 控制/幂等/恢复、真实 vMix 上屏读回、安装/升级/回滚、离线。</li>
+<li>仍须人工真机验收：iPhone Safari 完整比赛、物理断电/4h soak、签名净机安装（见仓库 ROADMAP M1–M3）。</li>
+<li>反馈问题请附：GUI 状态栏文字 / 手机提示 / 操作步骤 / 时间。</li></ul>
+<p class="mut">© SAGI · 文档版本 2026-11-30 · 对应代码 commercial-v1.0</p>
+</section>
+</div></body></html>
