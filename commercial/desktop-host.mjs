@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { startCommercialRuntime } from './runtime.mjs';
 import { createLicenseCache } from './core/license-device.mjs';
 import { collectDiagnostics } from './core/diagnostics.mjs';
+import { createTeamLibrary } from './core/team-library.mjs';
 
 function vendorPublicKey() {
   if (process.env.SAGI_VENDOR_PUBLIC_KEY_PEM) return process.env.SAGI_VENDOR_PUBLIC_KEY_PEM;
@@ -17,6 +18,7 @@ const reply = value => process.stdout.write(JSON.stringify(value) + '\n');
 try {
   const options = JSON.parse(process.env.SAGI_DESKTOP_OPTIONS ?? '{}');
   const runtime = await startCommercialRuntime(options);
+  const library = options.dataDir ? createTeamLibrary({ dataDir: options.dataDir }) : null;
   const engineBase = 'http://127.0.0.1:' + runtime.engine.address.port;
   const engineHeaders = { authorization: 'Bearer ' + runtime.engine.token, 'content-type': 'application/json' };
   async function engineState() {
@@ -69,8 +71,19 @@ try {
         continue;
       }
       if (msg && msg.cmd === 'SET_TEAMS') {
-        try { await engineCommand('SET_TEAMS', msg); reply({ ok: true, state: await engineState() }); }
-        catch (e) { reply({ ok: false, error: 'SET_TEAMS_FAILED:' + e.message }); }
+        try {
+          await engineCommand('SET_TEAMS', msg);
+          if (library) { for (const side of ['home', 'away']) { const t = msg[side]; if (t && t.name) await library.save(t).catch(() => {}); } }
+          reply({ ok: true, state: await engineState() });
+        } catch (e) { reply({ ok: false, error: 'SET_TEAMS_FAILED:' + e.message }); }
+        continue;
+      }
+      if (msg && msg.cmd === 'library-find') {
+        reply({ ok: true, team: library ? await library.find(msg.name) : null });
+        continue;
+      }
+      if (msg && msg.cmd === 'library-list') {
+        reply({ ok: true, teams: library ? await library.load() : [] });
         continue;
       }
       if (msg && msg.cmd === 'new-match') {

@@ -162,6 +162,7 @@ try{ const raw=sessionStorage.getItem(pendingKey);
 function clearPending(){ sessionStorage.removeItem(pendingKey); pending=null; }
 function matchesFixture(){ return !!state&&!!pending&&state.fixtureId===pending.fixtureId; }
 let lastSync=0;
+let vmixOn=false;
 function fresh(){ const age=Date.now()-lastSync; return !!state&&age>=0&&age<=5000; }
 async function api(route,body){
   const r=await fetch('/api/v1/lan/'+route,{method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
@@ -226,7 +227,7 @@ async function sync(){
   }
   if(PERIODS.includes(state.period)) el('setPeriod').value=state.period;
   el('setHalf').value=String(c.halfMinutes||45); el('setMode').value=c.mode||'cumulative'; el('setStop').value=String(c.stoppageMinutes||0);
-  try{ const st=await api('status'); const on=st.vmix&&st.vmix.connected; el('sbVmix').textContent='vMix · '+(on?'正常':'未连接'); el('sbVmix').className='st '+(on?'ok':'bad'); }catch{}
+  try{ const st=await api('status'); vmixOn=!!(st.vmix&&st.vmix.connected); el('sbVmix').textContent='vMix · '+(vmixOn?'正常':'未连接'); el('sbVmix').className='st '+(vmixOn?'ok':'bad'); }catch{}
   controls();
 }
 function controls(){
@@ -234,7 +235,9 @@ function controls(){
   const pen=state?.period==='PEN';
   el('goalHome').disabled=!base||pen; el('goalAway').disabled=!base||pen;
   el('btnYellow').disabled=!base||pen; el('btnRed').disabled=!base||pen; el('btnSub').disabled=!base||pen;
-  el('btnReplay').disabled=!base; el('btnReturn').disabled=!base;
+  // Feature readiness: replay needs vMix; show 未就绪 instead of a dead tap.
+  el('btnReplay').disabled=!base||!vmixOn; el('btnReturn').disabled=!base||!vmixOn;
+  el('btnReplay').textContent=vmixOn?'精彩回放':'回放未就绪';
   const ci=clockInfo();
   el('clockToggle').textContent=ci.label;
   el('clockToggle').disabled=!base||ci.disabled;

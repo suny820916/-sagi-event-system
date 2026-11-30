@@ -109,6 +109,29 @@ try {
   host.send(JSON.stringify({ cmd: 'new-match', home: '新主', away: '新客' }));
   const nm = await host.next();
   assert.equal(nm.ok, true, JSON.stringify(nm)); assert.equal(nm.state.homeScore, 0); assert.equal(nm.state.home, '新主');
+
+  // Team library: SET_TEAMS auto-saves both sides; reuse by name via find/list.
+  host.send(JSON.stringify({ cmd: 'SET_TEAMS', home: { name: '皇家马德里', shortName: '皇马', primaryColor: '#FFFFFF', secondaryColor: '#1E5EFF' }, away: { name: '塔城 U13', shortName: '塔城', primaryColor: '#E32619' } }));
+  const tt = await host.next();
+  assert.equal(tt.ok, true, JSON.stringify(tt)); assert.equal(tt.state.home, '皇家马德里');
+  host.send(JSON.stringify({ cmd: 'library-find', name: '皇家马德里' }));
+  const lf = await host.next();
+  assert.equal(lf.ok, true); assert.equal(lf.team.shortName, '皇马'); assert.equal(lf.team.primaryColor, '#FFFFFF');
+  assert.ok(!lf.team.name.includes(String.fromCharCode(0xFFFD)), 'library must round-trip UTF-8');
+  host.send(JSON.stringify({ cmd: 'library-list' }));
+  const ll = await host.next();
+  assert.equal(ll.ok, true); assert.equal(ll.teams.length, 2);
+  host.send('close');
+  assert.equal(await host.exited, 0);
+  host = null;
+
+  // Library survives restart on the same managed data dir.
+  host = startHost();
+  const hello3 = await host.next();
+  assert.equal(hello3.ok, true);
+  host.send(JSON.stringify({ cmd: 'library-find', name: '塔城 U13' }));
+  const lf2 = await host.next();
+  assert.equal(lf2.ok, true); assert.equal(lf2.team.shortName, '塔城'); assert.equal(lf2.team.primaryColor, '#E32619');
   host.send('close');
   assert.equal(await host.exited, 0);
   host = null;

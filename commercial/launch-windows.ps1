@@ -23,7 +23,7 @@ $C_GOLD = [Drawing.Color]::FromArgb(216,181,91)
 
 $form = New-Object Windows.Forms.Form
 $form.Text = 'SAGI BROADCAST'
-$form.ClientSize = New-Object Drawing.Size(780, 668)
+$form.ClientSize = New-Object Drawing.Size(780, 700)
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $form.BackColor = $C_BG
@@ -79,6 +79,12 @@ $btnNew = New-Button '创建新比赛' 204 102 120 32 $null
 $btnBegin = New-Button '开始比赛' 332 102 100 32 $null
 $btnEnd = New-Button '结束比赛' 440 102 100 32 $null
 $btnNew.Enabled = $false; $btnBegin.Enabled = $false; $btnEnd.Enabled = $false
+$null = New-Label '模板' 560 80 60 20 $C_MUT 9 $false
+$template = New-Object Windows.Forms.ComboBox
+$template.SetBounds(560, 102, 180, 28); $template.DropDownStyle = 'DropDownList'
+[void]$template.Items.AddRange(@('标准 45×2', '青少年 30×2', '七人制 20×2', '自定义'))
+$template.SelectedIndex = 0
+$form.Controls.Add($template)
 
 # ---- 2 手机控制 ----
 $null = New-Label '手机控制' 16 150 120 20 $C_GOLD 10 $true
@@ -114,7 +120,7 @@ $status = New-Label '首次使用：填写球队后点「启动 / 继续上次�
 # ---- 高级设置 (toggle) ----
 $btnAdv = New-Button '高级设置 / 技术信息' 16 408 180 28 $C_MUT
 $advPanel = New-Object Windows.Forms.Panel
-$advPanel.SetBounds(16, 442, 748, 212); $advPanel.BackColor = $C_PANEL; $advPanel.BorderStyle = 'FixedSingle'; $advPanel.Visible = $false
+$advPanel.SetBounds(16, 442, 748, 246); $advPanel.BackColor = $C_PANEL; $advPanel.BorderStyle = 'FixedSingle'; $advPanel.Visible = $false
 $form.Controls.Add($advPanel)
 function Adv-Label($text, $x, $y, $w) { $l = New-Object Windows.Forms.Label; $l.Text = $text; $l.SetBounds($x, $y, $w, 20); $l.ForeColor = $C_MUT; $advPanel.Controls.Add($l); return $l }
 function Adv-Text($x, $y, $w, $value) { $t = New-Object Windows.Forms.TextBox; $t.SetBounds($x, $y, $w, 22); $t.Text = $value; $t.ReadOnly = $true; $t.BackColor = $C_BG; $t.ForeColor = $C_TEXT; $t.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($t); return $t }
@@ -164,9 +170,78 @@ $homeSecBox = New-Object Windows.Forms.TextBox; $homeSecBox.SetBounds(372, 128, 
 $null = Adv-Label '客副色' 452 130 50
 $awaySecBox = New-Object Windows.Forms.TextBox; $awaySecBox.SetBounds(506, 128, 70, 22); $awaySecBox.BackColor = $C_BG; $awaySecBox.ForeColor = $C_TEXT; $awaySecBox.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($awaySecBox)
 $btnTeams = New-Object Windows.Forms.Button; $btnTeams.Text = '保存球队设置'; $btnTeams.SetBounds(586, 126, 144, 26); $btnTeams.FlatStyle = 'Flat'; $btnTeams.BackColor = $C_PANEL; $btnTeams.ForeColor = $C_GREEN; $btnTeams.FlatAppearance.BorderColor = $C_LINE; $btnTeams.Enabled = $false; $advPanel.Controls.Add($btnTeams)
-$diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 162, 726, 44); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
+# Color palette: pick team colors by swatch; HEX boxes stay advanced-only.
+$null = Adv-Label '主队色板' 10 158 60
+$null = Adv-Label '客队色板' 380 158 60
+$paletteColors = @('#FFFFFF', '#E32619', '#1263c9', '#1D8348', '#FEBE10', '#141414')
+$paletteNames = @('白', '红', '蓝', '绿', '黄', '黑')
+$tip = New-Object Windows.Forms.ToolTip
+$px = 74
+for ($i = 0; $i -lt $paletteColors.Count; $i++) {
+    $sw = New-Object Windows.Forms.Button; $sw.SetBounds($px, 156, 22, 22); $sw.Text = ''
+    $sw.BackColor = [Drawing.ColorTranslator]::FromHtml($paletteColors[$i]); $sw.FlatStyle = 'Flat'
+    $sw.FlatAppearance.BorderSize = 1; $sw.FlatAppearance.BorderColor = $C_LINE
+    $tip.SetToolTip($sw, '主队 ' + $paletteNames[$i]); $advPanel.Controls.Add($sw)
+    $sw.Add_Click({ $homeColorBox.Text = ('#{0:X2}{1:X2}{2:X2}' -f $this.BackColor.R, $this.BackColor.G, $this.BackColor.B) })
+    $px += 26
+}
+$px = 444
+for ($i = 0; $i -lt $paletteColors.Count; $i++) {
+    $sw = New-Object Windows.Forms.Button; $sw.SetBounds($px, 156, 22, 22); $sw.Text = ''
+    $sw.BackColor = [Drawing.ColorTranslator]::FromHtml($paletteColors[$i]); $sw.FlatStyle = 'Flat'
+    $sw.FlatAppearance.BorderSize = 1; $sw.FlatAppearance.BorderColor = $C_LINE
+    $tip.SetToolTip($sw, '客队 ' + $paletteNames[$i]); $advPanel.Controls.Add($sw)
+    $sw.Add_Click({ $awayColorBox.Text = ('#{0:X2}{1:X2}{2:X2}' -f $this.BackColor.R, $this.BackColor.G, $this.BackColor.B) })
+    $px += 26
+}
+$diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 186, 726, 44); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
+
+# Reuse by name: leaving a team-name box auto-loads shortName/colors/logo from the local library.
+function Load-TeamFromLibrary($which) {
+    if ($null -eq $script:sagiHost) { return }
+    $name = $(if ($which -eq 'home') { $homeBox.Text } else { $awayBox.Text }).Trim()
+    if (-not $name) { return }
+    try {
+        $r = Send-HostLine (@{ cmd = 'library-find'; name = $name } | ConvertTo-Json -Compress)
+        if (-not $r.team) { return }
+        $t = $r.team
+        if ($which -eq 'home') {
+            if ($t.shortName) { $homeShortBox.Text = $t.shortName }
+            if ($t.primaryColor) { $homeColorBox.Text = $t.primaryColor }
+            if ($t.secondaryColor) { $homeSecBox.Text = $t.secondaryColor }
+            if ($t.logo) { $script:homeCrestData = $t.logo }
+        } else {
+            if ($t.shortName) { $awayShortBox.Text = $t.shortName }
+            if ($t.primaryColor) { $awayColorBox.Text = $t.primaryColor }
+            if ($t.secondaryColor) { $awaySecBox.Text = $t.secondaryColor }
+            if ($t.logo) { $script:awayCrestData = $t.logo }
+        }
+        $crestLabel.Text = '队徽：球队库自动加载'
+        $status.Text = '已从球队库加载「' + $name + '」的简称/颜色/队徽，无需重填。'
+    } catch {}
+}
+$homeBox.Add_Leave({ Load-TeamFromLibrary 'home' })
+$awayBox.Add_Leave({ Load-TeamFromLibrary 'away' })
 
 # ================= protocol =================
+# Human-readable errors: normal UI shows plain Chinese, never raw protocol codes.
+function Format-Err($m) {
+    $s = [string]$m
+    $map = @{
+        'INVALID_TEAM_NAME' = '球队名称不能为空';
+        'INVALID_TEAMS' = '球队信息不完整';
+        'STATE_READ_FAILED' = '引擎未就绪，请重试';
+        'VMIX_ADD_INPUT_FAILED' = 'vMix 未连接，请先打开 vMix 再试';
+        'START_MATCH_FAILED' = '当前状态不允许开始，请刷新后重试';
+        'END_MATCH_FAILED' = '当前状态不允许结束，请刷新后重试';
+        'NEW_MATCH_FAILED' = '创建新比赛被拒绝，请重试';
+        'SET_TEAMS_FAILED' = '请检查球队名称/颜色后重试';
+        '本地服务未回应' = '本地服务未回应，请重新点「启动」';
+    }
+    foreach ($k in $map.Keys) { if ($s.Contains($k)) { return $map[$k] } }
+    if ($s -match '^[A-Z_]+') { return '操作未被接受，请刷新后重试（诊断码 ' + $s + '）' }
+    return $s
+}
 function Read-HostReply {
     $pending = $script:sagiHost.StandardOutput.ReadLineAsync()
     if (!$pending.Wait(8000) -or $null -eq $pending.Result) { throw '本地服务未回应' }
@@ -254,11 +329,24 @@ $btnStart.Add_Click({
         $url.Text = $reply.mobileUrl; $broadcastUrl.Text = $reply.broadcastUrl
         Set-RunningUI $true
         $engineStateLabel.Text = '引擎：运行中'; $engineStateLabel.ForeColor = $C_GREEN
-        $status.Text = '服务已启动。手机需连接同一局域网。'
+        # Auto-resume: reflect authoritative identity; offer template only for a fresh match.
+        try {
+            $st = (Send-HostLine 'state').state
+            $homeBox.Text = $st.home; $awayBox.Text = $st.away
+            $homeShortBox.Text = $st.homeShort; $awayShortBox.Text = $st.awayShort
+            $homeColorBox.Text = $st.homeColor; $awayColorBox.Text = $st.awayColor
+            if ($st.period -eq 'PRE' -and $st.clock.elapsedSeconds -eq 0) {
+                $hm = @{ '标准 45×2' = 45; '青少年 30×2' = 30; '七人制 20×2' = 20 }[$template.Text]
+                if ($hm) { Send-HostLine (@{ cmd = 'SET_CLOCK_CONFIG'; halfMinutes = $hm; mode = 'cumulative' } | ConvertTo-Json -Compress) | Out-Null }
+                $status.Text = '新比赛已就绪（模板：' + $template.Text + '）。手机扫码/输码连接。'
+            } else {
+                $status.Text = '发现未完成比赛，已自动恢复：' + $st.home + ' ' + $st.homeScore + ':' + $st.awayScore + ' ' + $st.away + '。'
+            }
+        } catch { $status.Text = '服务已启动。手机需连接同一局域网。' }
         Refresh-State
     } catch {
         Stop-SagiHost
-        $status.Text = '启动失败：' + $_.Exception.Message
+        $status.Text = '启动失败：' + (Format-Err $_.Exception.Message)
         $btnStart.Enabled = $true
     }
 })
@@ -266,20 +354,20 @@ $btnNew.Add_Click({
     if (-not $homeBox.Text.Trim() -or -not $awayBox.Text.Trim()) { $status.Text = '请先填写主队/客队名称。'; return }
     if ([Windows.Forms.MessageBox]::Show('清除当前比赛并开启「' + $homeBox.Text + ' vs ' + $awayBox.Text + '」？不可恢复。', '创建新比赛', 'YesNo', 'Warning') -ne 'Yes') { return }
     try { $r = Send-HostLine ('{"cmd":"new-match","home":' + (ConvertTo-Json $homeBox.Text.Trim()) + ',"away":' + (ConvertTo-Json $awayBox.Text.Trim()) + '}'); $status.Text = '已创建新比赛。'; Refresh-State }
-    catch { $status.Text = '创建新比赛失败：' + $_.Exception.Message }
+    catch { $status.Text = '创建新比赛失败：' + (Format-Err $_.Exception.Message) }
 })
-$btnBegin.Add_Click({ try { Send-HostLine '{"cmd":"start-match"}' | Out-Null; $status.Text = '比赛已开始（上半场计时）。'; Refresh-State } catch { $status.Text = '开始比赛失败：' + $_.Exception.Message } })
-$btnEnd.Add_Click({ try { Send-HostLine '{"cmd":"end-match"}' | Out-Null; $status.Text = '比赛已结束。'; Refresh-State } catch { $status.Text = '结束比赛失败：' + $_.Exception.Message } })
+$btnBegin.Add_Click({ try { Send-HostLine '{"cmd":"start-match"}' | Out-Null; $status.Text = '比赛已开始（上半场计时）。'; Refresh-State } catch { $status.Text = '开始比赛失败：' + (Format-Err $_.Exception.Message) } })
+$btnEnd.Add_Click({ try { Send-HostLine '{"cmd":"end-match"}' | Out-Null; $status.Text = '比赛已结束。'; Refresh-State } catch { $status.Text = '结束比赛失败：' + (Format-Err $_.Exception.Message) } })
 $btnPair.Add_Click({
     $codeBox.Clear()
     try { $codeBox.Text = (Send-HostLine 'pair').code; $phoneState.Text = '配对码已生成'; $phoneState.ForeColor = $C_GREEN; $livePhone.Text = '手机：待输入'; $status.Text = '请在手机页面输入配对码。' }
-    catch { Set-RunningUI $false; Stop-SagiHost; $url.Clear(); $broadcastUrl.Clear(); $btnStart.Enabled = $true; $status.Text = '配对失败：' + $_.Exception.Message }
+    catch { Set-RunningUI $false; Stop-SagiHost; $url.Clear(); $broadcastUrl.Clear(); $btnStart.Enabled = $true; $status.Text = '配对失败：' + (Format-Err $_.Exception.Message) }
 })
-$btnVmixAdd.Add_Click({ try { $r = Send-HostLine '{"cmd":"vmix-add-input"}'; $status.Text = $(if ($r.ok) { '已请求 vMix 创建 Browser 输入。' } else { '自动创建失败，请按提示手动添加。' }); Refresh-State } catch { $status.Text = '自动创建 vMix 输入失败：' + $_.Exception.Message } })
+$btnVmixAdd.Add_Click({ try { $r = Send-HostLine '{"cmd":"vmix-add-input"}'; $status.Text = $(if ($r.ok) { '已请求 vMix 创建 Browser 输入。' } else { '自动创建失败，请按提示手动添加。' }); Refresh-State } catch { $status.Text = '自动创建 vMix 输入失败：' + (Format-Err $_.Exception.Message) } })
 $btnVmixRefresh.Add_Click({ Refresh-State })
 function Set-ScoreboardOutput($command) {
     try { Send-HostLine $command | Out-Null; $status.Text = $(if ($command -eq 'scoreboard-on') { '比分牌已显示。' } else { '比分牌已隐藏。' }) }
-    catch { $status.Text = '比分牌操作失败：' + $_.Exception.Message }
+    catch { $status.Text = '比分牌操作失败：' + (Format-Err $_.Exception.Message) }
 }
 $scoreOn.Add_Click({ Set-ScoreboardOutput 'scoreboard-on' })
 $scoreOff.Add_Click({ Set-ScoreboardOutput 'scoreboard-off' })
@@ -293,7 +381,7 @@ $btnExport.Add_Click({
             [IO.File]::WriteAllText($dialog.FileName, ($reply.export | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
             $status.Text = '比赛数据已导出：' + $dialog.FileName
         }
-    } catch { $status.Text = '导出失败：' + $_.Exception.Message }
+    } catch { $status.Text = '导出失败：' + (Format-Err $_.Exception.Message) }
 })
 function Show-License {
     try {
@@ -314,7 +402,7 @@ $btnDiag.Add_Click({
             [IO.File]::WriteAllText($dialog.FileName, ($reply.diagnostics | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
             $status.Text = '诊断包已保存（不含密钥）：' + $dialog.FileName
         }
-    } catch { $status.Text = '诊断包生成失败：' + $_.Exception.Message }
+    } catch { $status.Text = '诊断包生成失败：' + (Format-Err $_.Exception.Message) }
 })
 $btnTeams.Add_Click({
     try {
@@ -327,7 +415,7 @@ $btnTeams.Add_Click({
         $payload = @{ cmd = 'SET_TEAMS' } + $teams
         $reply = Send-HostLine ($payload | ConvertTo-Json -Depth 6 -Compress)
         $status.Text = '球队设置已保存到权威比赛状态，手机/广播自动同步。'
-    } catch { $status.Text = '保存球队设置失败：' + $_.Exception.Message }
+    } catch { $status.Text = '保存球队设置失败：' + (Format-Err $_.Exception.Message) }
 })
 $btnAdv.Add_Click({ $advPanel.Visible = -not $advPanel.Visible })
 $timer = New-Object Windows.Forms.Timer

@@ -25,6 +25,14 @@
 - Desktop 球队设置面板（名称/简称/Logo/主副色+保存）；Logo 以 data-URL 存入权威状态（持久、不依赖原路径）；浅/深自动对比。
 - 全链路测试 team-identity-chain-selftest（E2E+持久化+恢复+UTF-8）。
 
+## CONVENIENCE FIRST 增量（方便优先，只减复杂度）
+- LOCAL TEAM LIBRARY：`team-library.json` 持久化 name/简称/Logo/主副色；SET_TEAMS 自动入库；队名输入失焦按名自动加载（一次建立、按名复用）；team-library-selftest + desktop-host 三次重启回归。
+- 色板色块：主/客各 6 色块一键取色；HEX 输入仅保留在高级设置。
+- 比赛模板：标准 45×2 / 青少年 30×2 / 七人制 20×2 / 自定义；仅新比赛自动应用；未完成比赛自动恢复并提示比分。
+- 回放就绪检测：vMix 未连接时手机「回放未就绪」禁用，避免无效点击；电脑端「自动创建 vMix 输入」兜底。
+- 人话错误：Desktop 协议码映射中文提示；手机状态全中文。
+- 测试命令：`commercial/tools/run-selftests.ps1 -NodePath <node.exe>`（29 自测）。
+
 ## 待办（最高优先）
 1. 真机 M1/M2/M3（按 REAL_HARDWARE_ACCEPTANCE_CHECKLIST）→ RELEASE READY。
 2. 真机复测 TEAM IDENTITY（CASE1-7）确认乱码/同步/Logo/颜色在真实设备通过。
