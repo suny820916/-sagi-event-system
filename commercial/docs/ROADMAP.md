@@ -682,3 +682,10 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - Tested the Windows x64 acceptance package on vMix Pro 28.0.0.42 with a 1920×1080 Browser input. Observed the SAGI mark, advancing clock, authoritative score, GOAL letter reveal and complete word, yellow/red cards, and seventh-round shootout (7–6). Verified transparent composition over an existing Program input and read back the temporary overlay before removing it.
 - Stopped the isolated local test service and observed the graphic hide. Restarted a separate QA fixture on the same loopback URL and observed the browser input recover automatically. This verifies same-address source reconnection; the standard desktop runtime still generates a new browser address at startup and needs a stable-address release workflow.
 - iPhone/WAN-off, camera and replay takeover, 8/24-hour endurance, and signed install/rollback remain open. No release checklist item was closed.
+
+## 2026-11-30 — 接手审计、基线对齐与 P2/P3 集成（代理恢复后）
+- 经 6450 代理对齐权威基线 `99d759fc`，新建干净工作副本 `work/commercial-v1-dev`（commercial-v1.0）。本地旧 evidence-fixture（552c1d8、含用户在制改动）保留不动。便携 Node v24.22.3 真实执行：基线 19 自测全 PASS。
+- 审计四类/优先级/人工验收（M1 断电soak、M2 断WAN真iPhone+真vMix、M3 安装回滚）见 `work/evidence-fixture/commercial/docs/AUDIT_2026-11-30.md`；发布仍 **NO-GO**。
+- P2 增量（commit ea2c777）：新增 `commercial/tests/desktop-host-selftest.mjs`（pair 审批→LAN 进球→Broadcast 反映→scoreboard→重启恢复）并接入 core CI。
+- P3 增量（commit 0d667a2）：新增 `commercial/director/engine-cue-reconciler.mjs`——以权威 event journal 为耐用 cue outbox，引擎 post-commit 与启动时串行派生 presentation cue 交给 director（读回确认+耐用 claim+所有权锁），vMix/director 失败不阻塞比分；新增集成自测并接入 core CI。本地全量 21 PASS/0 FAIL。
+- 提交以明确代理身份（Qwen Code Agent）署名，不冒充仓库所有者。CI 结果待查；真机 M1-M3 未关闭前不提升发布状态。
