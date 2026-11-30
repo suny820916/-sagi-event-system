@@ -19,9 +19,12 @@
 | 11 | 完整自动测试 | AUTOMATED VERIFIED（27 自测） |
 | 12 | Release Candidate | 未进入（FEATURE FREEZE 后只修缺陷） |
 
+## RELEASE BLOCKER 修复（9b3161f，28 自测 PASS）
+- UTF-8：Desktop↔Node 管道强制 UTF-8（修 zh-CN GBK 乱码）；固定 UTF-8 回归（皇家马德里/巴塞罗那/塔城/阿勒泰青年/乌苏叶克奋/SAGI FC/塔城 U13）。
+- 唯一权威 TEAM IDENTITY：SET_TEAMS 一次定义 name/shortName/logo/primaryColor/secondaryColor；Desktop 写→Engine/Store→LAN→Mobile/Broadcast 读；重启/重连恢复；旧比赛兼容默认色。
+- Desktop 球队设置面板（名称/简称/Logo/主副色+保存）；Logo 以 data-URL 存入权威状态（持久、不依赖原路径）；浅/深自动对比。
+- 全链路测试 team-identity-chain-selftest（E2E+持久化+恢复+UTF-8）。
+
 ## 待办（最高优先）
-1. 一键 Replay 返回「回放前 Program」（禁止固定 Camera1）+ 失败不影响 MatchState。
-2. 一键诊断包（版本/Windows/vMix/引擎/LAN/日志，不含密钥）。
-3. Windows 首启引导（检测 vMix→创建比赛→球队/颜色→Broadcast Input→手机连接）。
-4. 卸载 + 升级保留数据验证。
-5. 真机 M1/M2/M3 → RELEASE READY。
+1. 真机 M1/M2/M3（按 REAL_HARDWARE_ACCEPTANCE_CHECKLIST）→ RELEASE READY。
+2. 真机复测 TEAM IDENTITY（CASE1-7）确认乱码/同步/Logo/颜色在真实设备通过。
