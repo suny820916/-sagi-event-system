@@ -701,3 +701,9 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - `mobile-console.mjs` 原缺「开始/结束点球大战」与阶段切换，手机无法独立发起点球大战（M2 完整比赛链路缺口）。新增中文控件：阶段 select（SET_PERIOD）、开始点球大战（START_PENALTIES）、结束点球大战（FINISH_PENALTIES），沿用既有 pending 幂等/重试原指令/重连 resync/fixture 校验机制；validIntent 与 sessionStorage pending 校验同步扩展。
 - gateway allowlist 已含 SET_PERIOD/START_PENALTIES/FINISH_PENALTIES（engine-lan-selftest 覆盖）。手机 JS 经 new Function 解析校验通过；本地全量 22 PASS。
 - 手机 UI 真实 iPhone Safari 验证归 M2（MANUAL）。发布仍 NO-GO。
+
+## 2026-11-30 — 完整比赛数据导出（验收目标「完整导出比赛事件」）
+- 新增认证 `GET /api/v1/export`（local-server）：返回 fixtureId/revision/比分/阶段/时钟/完整 eventLog/replayMarkers/penalties；无 token 401。
+- desktop-host 新增 `export` 操作符命令；launch-windows.ps1 GUI 新增「导出比赛数据」按钮（SaveFileDialog 存 UTF-8 JSON）。
+- desktop-host-selftest 扩展：export 返回完整 eventLog/replayMarkers + 未认证 401。本地全量 22 PASS；GUI 脚本 PowerShell 解析通过。
+- 导出 GUI 真机点击验证归 M2/M3；端点/协议为 B 类自动证据。发布仍 NO-GO。

@@ -58,6 +58,10 @@ export async function createLocalServer({dataDir,meta,host="127.0.0.1",port=0,to
     if(!safeEqual(req.headers.authorization,`Bearer ${token}`))return send(res,401,{error:"UNAUTHORIZED"});
     if(pathname==="/api/v1/diagnostics"&&req.method==="GET")return send(res,200,{revision:state.revision,recoveryRequired:!!store.journalError,journalWarning:store.journalError?"JOURNAL_RESTART_REQUIRED":null,clockCheckpointWarning:checkpointWarning,snapshotWarning:store.snapshotError?"SNAPSHOT_FAILED":null});
     if(pathname==="/api/v1/state"&&req.method==="GET")return send(res,200,{state:liveState()});
+    if(pathname==="/api/v1/export"&&req.method==="GET"){
+      const s=liveState();
+      return send(res,200,{ok:true,exportedAt:new Date().toISOString(),fixtureId:s.fixtureId,revision:s.revision,home:s.home,away:s.away,homeScore:s.homeScore,awayScore:s.awayScore,period:s.period,clock:s.clock,eventLog:s.eventLog,replayMarkers:s.replayMarkers,penalties:s.penalties});
+    }
     if(pathname==="/api/v1/vmix/status"&&req.method==="GET"){
       if(!vmixAdapter)return send(res,503,{ok:false,code:"VMIX_NOT_CONFIGURED"});
       try{

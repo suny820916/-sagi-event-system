@@ -57,6 +57,15 @@ try {
   assert.deepEqual(await host.next(), { ok: true });
   assert.equal((await (await fetch(hello.broadcastUrl + '/state')).json()).visible, true);
 
+  host.send('export');
+  const exported = await host.next();
+  assert.equal(exported.ok, true);
+  assert.equal(exported.export.homeScore, 1);
+  assert.equal(exported.export.eventLog.length, 1);
+  assert.equal(exported.export.replayMarkers.length, 1);
+  const enginePort = new URL(hello.broadcastUrl).port;
+  assert.equal((await fetch('http://127.0.0.1:' + enginePort + '/api/v1/export')).status, 401, 'export requires auth');
+
   host.send('bogus-operator-command');
   assert.deepEqual(await host.next(), { ok: false, error: 'INVALID_OPERATOR_COMMAND' });
 

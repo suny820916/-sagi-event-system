@@ -25,6 +25,18 @@ try {
         }
         continue;
       }
+      if (command === 'export') {
+        try {
+          const response = await fetch('http://127.0.0.1:' + runtime.engine.address.port + '/api/v1/export', {
+            headers: { authorization: 'Bearer ' + runtime.engine.token }, signal: AbortSignal.timeout(4000),
+          });
+          if (!response.ok) throw Error('EXPORT_FAILED');
+          reply({ ok: true, export: await response.json() });
+        } catch {
+          reply({ ok: false, error: 'EXPORT_FAILED' });
+        }
+        continue;
+      }
       if (command !== 'pair') {
         reply({ ok: false, error: 'INVALID_OPERATOR_COMMAND' });
         continue;

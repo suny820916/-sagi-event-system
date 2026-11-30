@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $form = New-Object Windows.Forms.Form
 $form.Text = 'SAGI BROADCAST 本地控制'
-$form.ClientSize = New-Object Drawing.Size(540, 405)
+$form.ClientSize = New-Object Drawing.Size(540, 445)
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 
@@ -48,8 +48,13 @@ $scoreOff.Text = '隐藏比分牌'
 $scoreOff.SetBounds(330, 290, 190, 30)
 $scoreOff.Enabled = $false
 $form.Controls.Add($scoreOff)
+$export = New-Object Windows.Forms.Button
+$export.Text = '导出比赛数据'
+$export.SetBounds(160, 325, 360, 30)
+$export.Enabled = $false
+$form.Controls.Add($export)
 $status = New-Object Windows.Forms.Label
-$status.SetBounds(15, 335, 510, 60)
+$status.SetBounds(15, 362, 510, 60)
 $status.Text = '首次启动填写球队。已有比赛会从本机数据目录恢复。'
 $form.Controls.Add($status)
 
@@ -99,6 +104,7 @@ $start.Add_Click({
         $pair.Enabled = $true
         $scoreOn.Enabled = $true
         $scoreOff.Enabled = $true
+        $export.Enabled = $true
         $status.Text = '服务已启动。手机需连接同一局域网。'
     } catch {
         Stop-SagiHost
@@ -116,6 +122,7 @@ $pair.Add_Click({
         $pair.Enabled = $false
         $scoreOn.Enabled = $false
         $scoreOff.Enabled = $false
+        $export.Enabled = $false
         Stop-SagiHost
         $url.Clear()
         $broadcastUrl.Clear()
@@ -132,5 +139,18 @@ function Set-ScoreboardOutput($command) {
 }
 $scoreOn.Add_Click({ Set-ScoreboardOutput 'scoreboard-on' })
 $scoreOff.Add_Click({ Set-ScoreboardOutput 'scoreboard-off' })
+$export.Add_Click({
+    try {
+        $script:sagiHost.StandardInput.WriteLine('export')
+        $reply = Read-HostReply
+        $dialog = New-Object Windows.Forms.SaveFileDialog
+        $dialog.Filter = 'JSON 比赛数据|*.json'
+        $dialog.FileName = 'sagi-match-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json'
+        if ($dialog.ShowDialog() -eq [Windows.Forms.DialogResult]::OK) {
+            [IO.File]::WriteAllText($dialog.FileName, ($reply.export | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
+            $status.Text = '比赛数据已导出：' + $dialog.FileName
+        }
+    } catch { $status.Text = '导出失败：' + $_.Exception.Message }
+})
 $form.Add_FormClosed({ Stop-SagiHost })
 [void]$form.ShowDialog()
