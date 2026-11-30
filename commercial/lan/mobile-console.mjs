@@ -9,16 +9,16 @@ export const mobileHtml = `<!doctype html><html lang="zh-CN"><head><meta charset
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:hidden;user-select:none;-webkit-user-select:none}
-#app{min-height:100dvh;display:flex;flex-direction:column;padding-top:var(--safe-t);padding-bottom:var(--safe-b)}
-button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:700;touch-action:manipulation}
+#app{min-height:100dvh;display:flex;flex-direction:column;padding-top:var(--safe-t);padding-bottom:var(--safe-b);overflow-x:hidden;max-width:100vw}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:700;touch-action:manipulation;max-width:100%}
 button:disabled{opacity:.35}
 button:active:not(:disabled){filter:brightness(1.2)}
-input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid var(--line);border-radius:10px;min-height:48px;padding:0 12px;width:100%}
+input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid var(--line);border-radius:10px;min-height:48px;padding:0 12px;width:100%;max-width:100%}
 .bar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut);flex-wrap:wrap;min-height:40px}
 .bar svg{flex:0 0 auto;display:block}
 .bar .st{white-space:nowrap}
 .bar .ok{color:var(--green)} .bar .warn{color:var(--gold)} .bar .bad{color:var(--mut)}
-.wrap{flex:1;display:flex;flex-direction:column;gap:10px;padding:10px 12px;max-width:560px;width:100%;margin:0 auto}
+.wrap{flex:1;display:flex;flex-direction:column;gap:10px;padding:10px 12px;max-width:min(560px,100vw);width:100%;margin:0 auto;min-width:0}
 .scoreboard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
 .teams{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
 .teams .tn{flex:1;display:flex;align-items:center;gap:6px;overflow:hidden;font-size:15px}
