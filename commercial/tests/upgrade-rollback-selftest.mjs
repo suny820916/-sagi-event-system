@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, mkdir, cp, writeFile, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -72,7 +73,12 @@ try {
   ps('rollback-windows.ps1', ['-InstallRoot', install]);
   assert.equal(await currentVersion(), 'v1');
   await runHost(true);
-  console.log('UPGRADE ROLLBACK INTEGRATION PASS');
+  // User match data lives outside the install root and must survive upgrade/rollback/uninstall.
+  assert.ok(existsSync(data), 'match data survives upgrade/rollback');
+  ps('uninstall-windows.ps1', ['-InstallRoot', install]);
+  assert.ok(!existsSync(install), 'install removed');
+  assert.ok(existsSync(data), 'uninstall preserves user match data');
+  console.log('UPGRADE ROLLBACK UNINSTALL INTEGRATION PASS');
 } finally {
   await rm(work, { recursive: true, force: true });
 }

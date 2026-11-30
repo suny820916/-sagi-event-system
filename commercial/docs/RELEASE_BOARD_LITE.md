@@ -14,7 +14,7 @@
 | 6 | 离线/恢复/稳定性 | AUTOMATED VERIFIED（journal/snapshot/幂等/重连；4h soak/断电待 M1） |
 | 7 | Windows 商业 Shell | IMPLEMENTED（GUI 主界面+高级/诊断；首启引导待补） |
 | 8 | License | IMPLEMENTED（设备身份+离线验证+grace；不中断直播待验证） |
-| 9 | Installer/Upgrade/Rollback | IMPLEMENTED（install/upgrade/rollback 脚本+smoke；卸载/签名净机待 M3） |
+| 9 | Installer/Upgrade/Rollback | AUTOMATED VERIFIED（install/upgrade/rollback/uninstall，用户数据保留；签名净机待 M3） |
 | 10 | Diagnostics/Export | AUTOMATED VERIFIED（export + 一键诊断包，不含密钥） |
 | 11 | 完整自动测试 | AUTOMATED VERIFIED（27 自测） |
 | 12 | Release Candidate | 未进入（FEATURE FREEZE 后只修缺陷） |
