@@ -1,53 +1,52 @@
-// SAGI BROADCAST Commercial — professional match remote (V2), mobile-first.
+// SAGI BROADCAST Commercial — professional match remote (V2 polish).
 // UI/interaction layer only; engine/idempotency/pairing/sync/recovery/API unchanged.
 export const mobileHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>SAGI 比赛遥控</title>
 <style>
-:root{--bg:#0a0c0e;--panel:#14181c;--line:#242b31;--ink:#f5f7f8;--mut:#8d979f;--red:#e22400;--green:#2ea866;--gold:#d8a531;--blue:#2f7fd6;--purple:#7a5cd6;--orange:#e07a2e;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+:root{--bg:#0a0c0e;--panel:#14181c;--line:#242b31;--ink:#f5f7f8;--mut:#8d979f;--red:#e22400;--green:#2ea866;--gold:#d8a531;--purple:#7a5cd6;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:hidden;user-select:none;-webkit-user-select:none}
 #app{min-height:100dvh;display:flex;flex-direction:column;padding-top:var(--safe-t);padding-bottom:var(--safe-b)}
 button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:700;touch-action:manipulation}
 button:disabled{opacity:.35}
-button:active:not(:disabled){filter:brightness(1.25)}
+button:active:not(:disabled){filter:brightness(1.2)}
 input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid var(--line);border-radius:10px;min-height:48px;padding:0 12px;width:100%}
-.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut);flex-wrap:wrap}
-.bar .brand{color:var(--ink);font-weight:800;letter-spacing:1px;white-space:nowrap}
-.bar .dot{color:var(--red)}
+.bar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut);flex-wrap:wrap;min-height:40px}
+.bar svg{flex:0 0 auto;display:block}
 .bar .st{white-space:nowrap}
-.bar .ok{color:var(--green)} .bar .bad{color:var(--red)}
+.bar .ok{color:var(--green)} .bar .warn{color:var(--gold)} .bar .bad{color:var(--mut)}
 .wrap{flex:1;display:flex;flex-direction:column;gap:10px;padding:10px 12px;max-width:560px;width:100%;margin:0 auto}
 .scoreboard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
 .teams{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
-.teams .tn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
-.teams .tn:last-child{text-align:right}
+.teams .tn{flex:1;display:flex;align-items:center;gap:6px;overflow:hidden;font-size:15px}
+.teams .tn:last-child{justify-content:flex-end}
+.teams .tn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
 .sc{font-size:52px;font-weight:800;letter-spacing:2px;line-height:1.1;font-variant-numeric:tabular-nums}
 .sc .colon{color:var(--mut);font-size:36px;margin:0 8px}
 .clockline{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:2px}
 #clockBig{font-size:26px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
 #periodLabel{font-size:13px;color:var(--mut)}
-#clockToggle{min-height:40px;padding:0 16px;border-radius:999px;font-size:14px}
+#clockToggle{min-height:44px;padding:0 18px;border-radius:999px;font-size:14px}
 .goals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.goals button{min-height:72px;font-size:19px;border-radius:16px}
-#goalHome{background:var(--blue);border-color:var(--blue)}
-#goalAway{background:var(--orange);border-color:var(--orange)}
+.goals button{min-height:72px;font-size:19px;border-radius:16px;border-width:2px}
 .events{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .events button{min-height:56px;font-size:15px;border-radius:14px}
 #btnYellow{background:var(--gold);border-color:var(--gold);color:#1a1400}
 #btnRed{background:var(--red);border-color:var(--red)}
-#btnSub{background:var(--blue);border-color:var(--blue)}
+#btnSub{background:var(--panel);border-color:var(--line)}
 #btnReplay{background:var(--purple);border-color:var(--purple)}
 .subrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.subrow button{min-height:44px;font-size:14px;color:var(--mut)}
 .subrow button.on{border-color:var(--red);color:var(--red)}
-#btnReturn{min-height:44px;font-size:14px;color:var(--mut)}
-#btnMore{min-height:44px;font-size:14px;color:var(--mut)}
 .pen{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
-.pen .ps{ text-align:center;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
+.pen .ps{text-align:center;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
 .pen .round{text-align:center;color:var(--mut);font-size:13px}
-.pen .sd{display:none;text-align:center;color:var(--red);font-weight:800;font-size:14px}
+.pen .sd{display:none;text-align:center;color:var(--red);font-weight:800;font-size:15px}
+.pen .sd small{display:block;color:var(--mut);font-weight:600;font-size:10px;letter-spacing:.15em}
 .pen .hist{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
 .pen .hist .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pen .hist b{color:var(--ink);min-width:44px}
@@ -56,20 +55,19 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
 .pen .hist i.miss{background:var(--red);border-color:var(--red);color:#fff}
 .pen .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pen .grid button{min-height:60px;font-size:16px}
-#penHomeScore,#penAwayScore{background:var(--green);border-color:var(--green)}
+#penHomeScoreBtn,#penAwayScoreBtn{background:var(--green);border-color:var(--green)}
 #penHomeMiss,#penAwayMiss{background:var(--red);border-color:var(--red)}
 .pen .ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hidden{display:none!important}
 .sheet,.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:50}
-.modal{align-items:center}
 .sheet .box,.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:85dvh;overflow-y:auto;padding:16px 16px calc(16px + var(--safe-b))}
-.modal .box{border-radius:16px;margin:0 16px;max-height:80dvh}
 .box h3{margin:0 0 12px;font-size:16px}
 .box .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .box .row{display:flex;gap:8px;margin-top:10px}
 .box .row button{flex:1}
 .box label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px}
 .box .danger{background:var(--red);border-color:var(--red)}
+.box .outline{background:transparent;border-color:var(--mut);color:var(--ink)}
 .box .ghost{color:var(--mut)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button.on{border-color:var(--red);color:var(--red)}
@@ -79,12 +77,14 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
 .paircard p{margin:0;color:var(--mut);font-size:13px}
 @media (orientation:landscape) and (max-height:500px){ .sc{font-size:36px} .goals button{min-height:56px} .events button{min-height:44px} }
 </style></head><body><div id="app">
-<div class="bar"><span class="brand"><span class="dot">●</span> SAGI</span><span class="st" id="sbPeriod">—</span><span class="st" id="sbPhone">手机:—</span><span class="st" id="sbEngine">引擎:—</span><span class="st" id="sbVmix">vMix:—</span></div>
+<div class="bar">
+<svg viewBox="0 0 100 100" width="24" height="24" aria-label="SAGI"><path d="M50 14 L86 86" stroke="#f5f7f8" stroke-width="15" stroke-linecap="round" fill="none"/><path d="M50 14 L14 86" stroke="#f5f7f8" stroke-width="15" stroke-linecap="round" fill="none"/><circle cx="50" cy="64" r="15" fill="#e22400"/></svg>
+<span class="st" id="sbPeriod">—</span><span class="st" id="sbPhone">手机 · 未连接</span><span class="st" id="sbEngine">引擎 · —</span><span class="st bad" id="sbVmix">vMix · 未连接</span></div>
 <div class="wrap">
   <div class="paircard" id="pairCard"><h2>连接比赛</h2><p>与电脑同一 Wi‑Fi，输入电脑上的一次性配对码。</p><input id="code" inputmode="numeric" maxlength="6" placeholder="6 位配对码" autocomplete="off"><button id="pair">配对连接</button></div>
   <div id="mainMode" class="hidden" style="display:flex;flex-direction:column;gap:10px">
     <div class="scoreboard">
-      <div class="teams"><span class="tn" id="homeName">—</span><span class="tn" id="awayName">—</span></div>
+      <div class="teams"><span class="tn"><i class="chip" id="homeChip"></i><span id="homeName">—</span></span><span class="tn"><span id="awayName">—</span><i class="chip" id="awayChip"></i></span></div>
       <div class="sc"><span id="homeScore">0</span><span class="colon">:</span><span id="awayScore">0</span></div>
       <div class="clockline"><span id="clockBig">0:00</span><span id="periodLabel">—</span><button id="clockToggle">开始</button></div>
     </div>
@@ -96,7 +96,7 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
   <div id="penMode" class="pen hidden">
     <div class="ps"><span id="penHomeScore">0</span> : <span id="penAwayScore">0</span></div>
     <div class="round" id="penRound">第 1 轮</div>
-    <div class="sd" id="penSD">SUDDEN DEATH · 罚失即判负</div>
+    <div class="sd" id="penSD">突然死亡 · 罚失即判负<small>SUDDEN DEATH</small></div>
     <div class="hist"><div class="row"><b>主队</b><span id="penHomeHist"></span></div><div class="row"><b>客队</b><span id="penAwayHist"></span></div></div>
     <div class="grid"><button id="penHomeScoreBtn">主罚进</button><button id="penHomeMiss">主罚失</button><button id="penAwayScoreBtn">客罚进</button><button id="penAwayMiss">客罚失</button></div>
     <div class="ctl"><button id="penUndo">撤销最后一次</button><button id="penEnd">结束点球</button></div>
@@ -110,9 +110,9 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
   <div class="row"><button id="setRefresh">同步比分</button><button id="setRetry">重试原指令</button></div>
   <label>阶段</label><select id="setPeriod"><option value="PRE">赛前</option><option value="1H">上半场</option><option value="HT">中场</option><option value="2H">下半场</option><option value="ET1">加时上</option><option value="ET_BREAK">加时中场</option><option value="ET2">加时下</option><option value="FT">全场结束</option></select>
   <label>新主队</label><input id="setNewHome" placeholder="主队名"><label>新客队</label><input id="setNewAway" placeholder="客队名">
-  <div class="row"><button id="setNewMatch" class="danger">创建新比赛</button><button id="setEndMatch" class="danger">结束比赛</button></div>
+  <div class="row"><button id="setNewMatch" class="outline">创建新比赛</button><button id="setEndMatch" class="danger">结束比赛</button></div>
   <div class="row"><button id="setRePair" class="ghost">重新配对</button><button id="setClose" class="ghost">关闭</button></div>
-  <p style="color:var(--mut);font-size:12px" id="setDiag">vMix 状态请在电脑端查看。危险操作需二次确认。</p>
+  <p style="color:var(--mut);font-size:12px" id="setDiag">危险操作需二次确认。vMix 状态见顶部。</p>
 </div></div>
 <script src="/mobile.js" defer></script></body></html>`;
 export const mobileJs = `'use strict';
@@ -122,6 +122,8 @@ let cardSide = 'HOME', cardType = 'YELLOW', subSide = 'HOME';
 const playing = ['1H','2H','ET1','ET2'];
 const PERIODS = ['PRE','1H','HT','2H','ET1','ET_BREAK','ET2','FT'];
 const PN = {PRE:'赛前','1H':'上半场',HT:'中场','2H':'下半场',ET1:'加时上',ET_BREAK:'加时中场',ET2:'加时下',PEN:'点球大战',FT:'全场结束'};
+function lum(hex){ const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||'')); if(!m) return 0; const n=parseInt(m[1],16); const r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255; const f=c=>c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4); return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b); }
+function onColor(hex){ return lum(hex)>0.45 ? '#0a0c0e' : '#ffffff'; }
 function validNumber(v){ return typeof v==='string' && /^[0-9]{1,3}$/.test(v); }
 function validPen(p){ return p && typeof p.started==='boolean' && typeof p.finished==='boolean' && Number.isSafeInteger(p.home)&&p.home>=0 && Number.isSafeInteger(p.away)&&p.away>=0; }
 function validAttemptId(id){ return typeof id==='string' && id.length>0 && id.length<=512; }
@@ -169,6 +171,19 @@ function hist(p,side){
   if(!penValid(p)) return '';
   return p.history.filter(a=>a.side===side).map(a=>'<i class="'+(a.outcome==='SCORED'?'hit':'miss')+'">'+(a.outcome==='SCORED'?'✓':'×')+'</i>').join('');
 }
+function paintTeam(btn,chip,nameEl,color){
+  const c=color||'#1263c9';
+  if(chip) chip.style.background=c;
+  if(nameEl) nameEl.style.color=lum(c)>0.25?c:'#ffffff';
+  if(btn){ if(lum(c)>0.6){ btn.style.background='#14181c'; btn.style.borderColor=c; btn.style.color=c; } else { btn.style.background=c; btn.style.borderColor=c; btn.style.color=onColor(c); } }
+}
+function clockInfo(){
+  const c=state?.clock||{}; const per=state?.period;
+  if(per==='FT') return {label:'结束',disabled:true};
+  if(c.running) return {label:'暂停',disabled:false};
+  const started=(c.elapsedSeconds||0)>0||playing.includes(per);
+  return {label:started?'继续':'开始',disabled:false};
+}
 async function sync(){
   state=null;
   const data=await api('state'); state=data.state;
@@ -176,6 +191,8 @@ async function sync(){
   lastSync=Date.now();
   el('homeName').textContent=state.home; el('awayName').textContent=state.away;
   el('homeScore').textContent=String(state.homeScore); el('awayScore').textContent=String(state.awayScore);
+  paintTeam(el('goalHome'),el('homeChip'),el('homeName'),state.homeColor);
+  paintTeam(el('goalAway'),el('awayChip'),el('awayName'),state.awayColor);
   const c=state.clock||{};
   el('clockBig').textContent=Math.floor((c.elapsedSeconds||0)/60)+':'+String((c.elapsedSeconds||0)%60).padStart(2,'0');
   el('periodLabel').textContent=PN[state.period]||state.period;
@@ -188,13 +205,12 @@ async function sync(){
     const p=state.penalties||{};
     el('penHomeScore').textContent=String(p.home||0); el('penAwayScore').textContent=String(p.away||0);
     const th=(p.history||[]).filter(a=>a.side==='HOME').length, ta=(p.history||[]).filter(a=>a.side==='AWAY').length;
-    const round=Math.max(th,ta)+ (th===ta?1:0);
-    el('penRound').textContent='第 '+Math.max(1,Math.min(th,ta)+ (th===ta?1:0))+' 轮 · 已罚 '+th+'/'+ta;
+    el('penRound').textContent='第 '+Math.max(1,Math.min(th,ta)+(th===ta?1:0))+' 轮 · 已罚 '+th+'/'+ta;
     el('penSD').style.display=(th>=5&&ta>=5&&th===ta&&(p.home||0)===(p.away||0)&&!p.finished)?'block':'none';
     el('penHomeHist').innerHTML=hist(p,'HOME'); el('penAwayHist').innerHTML=hist(p,'AWAY');
   }
   if(PERIODS.includes(state.period)) el('setPeriod').value=state.period;
-  try{ const st=await api('status'); const on=st.vmix&&st.vmix.connected; el('sbVmix').textContent='vMix:'+(on?'正常':'异常'); el('sbVmix').className='st '+(on?'ok':'bad'); }catch{}
+  try{ const st=await api('status'); const on=st.vmix&&st.vmix.connected; el('sbVmix').textContent='vMix · '+(on?'正常':'未连接'); el('sbVmix').className='st '+(on?'ok':'bad'); }catch{}
   controls();
 }
 function controls(){
@@ -203,12 +219,9 @@ function controls(){
   el('goalHome').disabled=!base||pen; el('goalAway').disabled=!base||pen;
   el('btnYellow').disabled=!base||pen; el('btnRed').disabled=!base||pen; el('btnSub').disabled=!base||pen;
   el('btnReplay').disabled=!base; el('btnReturn').disabled=!base;
-  el('camMain').disabled=!base; el('camSecond').disabled=!base;
-  el('camMain').classList.toggle('on',state?.activeCamera==='MAIN');
-  el('camSecond').classList.toggle('on',state?.activeCamera==='SECOND');
-  const clockReady=base&&!!state.clock&&typeof state.clock.running==='boolean';
-  el('clockToggle').disabled=!clockReady||(!playing.includes(state?.period)&&!state?.clock?.running);
-  el('clockToggle').textContent=state?.clock?.running?'暂停':'开始';
+  const ci=clockInfo();
+  el('clockToggle').textContent=ci.label;
+  el('clockToggle').disabled=!base||ci.disabled;
   const p=state?.penalties;
   const penReady=base&&pen&&validPen(p)&&p.started&&!p.finished;
   for(const id of ['penHomeScoreBtn','penHomeMiss','penAwayScoreBtn','penAwayMiss']) el(id).disabled=!penReady;
@@ -219,42 +232,45 @@ function controls(){
   el('setNewMatch').disabled=!storageReady||!token||!fresh()||busy||!!pending;
   el('setEndMatch').disabled=!base;
   el('setPeriod').disabled=!base;
-  el('sbPhone').textContent='手机:'+(token?(fresh()?'已连接':'过旧'):'未连接');
+  el('camMain').disabled=!base; el('camSecond').disabled=!base;
+  el('camMain').classList.toggle('on',state?.activeCamera==='MAIN');
+  el('camSecond').classList.toggle('on',state?.activeCamera==='SECOND');
+  el('sbPhone').textContent='手机 · '+(token?(fresh()?'已连接':'过旧'):'未连接');
   el('sbPhone').className='st '+(token&&fresh()?'ok':'bad');
-  el('sbEngine').textContent='引擎:'+(fresh()?'正常':'—');
+  el('sbEngine').textContent='引擎 · '+(fresh()?'正常':'异常');
   el('sbEngine').className='st '+(fresh()?'ok':'bad');
-  el('sbVmix').textContent='vMix:—';
 }
 async function run(action){ if(busy)return; busy=true; controls();
   try{ await action(); }
   catch(e){ state=null; if(e.status===401)token='';
     el('status').textContent=pending?'结果待确认：请在设置里重试原指令':'连接或授权失败，请同步或重新配对';
-    el('sbEngine').textContent='引擎:异常'; el('sbEngine').className='st bad';
     controls(); }
   finally{ busy=false; controls(); }
 }
 async function send(){
   if(!storageReady||!matchesFixture()||!fresh()) throw new Error('FIXTURE_MISMATCH');
+  const t=pending.type, side=pending.side;
   try{ await api('command',pending); }
   catch(e){ if(e.status===409||e.status===400||e.status===403){ await sync(); if(!matchesFixture())throw new Error('FIXTURE_MISMATCH'); clearPending(); el('status').textContent='指令已结束，请核对比分'; return; } throw e; }
-  clearPending(); await sync(); el('status').textContent='已确认';
+  clearPending(); await sync();
+  if(t==='GOAL'){ const b=side==='HOME'?el('goalHome'):el('goalAway'); const name=side==='HOME'?state.home:state.away; const old=b.textContent; b.textContent=name+' +1 ✓'; setTimeout(()=>{b.textContent=old;},1000); el('status').textContent='已确认 '+name+' +1'; }
+  else if(t==='REPLAY_LAST'){ el('status').textContent='回放播放中'; }
+  else if(t==='REPLAY_RETURN'){ el('status').textContent='已返回主画面'; }
+  else el('status').textContent='已确认';
 }
 function queueIntent(intent){
   if(!storageReady||!token||!fresh()||pending||busy||!validIntent(intent))return;
   const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
   pending={commandId:Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),expectedRevision:state.revision,fixtureId:state.fixtureId,...intent};
   try{sessionStorage.setItem(pendingKey,JSON.stringify(pending));}catch{storageReady=false;el('status').textContent='无法保存指令，已禁止操作';controls();return;}
+  if(intent.type==='GOAL')el('status').textContent='处理中…';
   run(send);
 }
 function show(id,on){ el(id).classList.toggle('hidden',!on); }
-// pairing
 el('pair').onclick=()=>run(async()=>{ token='';state=null; token=(await api('redeem',{code:el('code').value})).token; el('code').value=''; await sync(); el('status').textContent='已连接'; });
-// goals
 el('goalHome').onclick=()=>queueIntent({type:'GOAL',side:'HOME'});
 el('goalAway').onclick=()=>queueIntent({type:'GOAL',side:'AWAY'});
-// clock
 el('clockToggle').onclick=()=>{ if(!el('clockToggle').disabled)queueIntent({type:'SET_CLOCK_RUNNING',running:!state.clock.running}); };
-// card modal
 function openCard(type){ cardType=type; cardSide='HOME'; el('cardTitle').textContent=type==='YELLOW'?'黄牌':'红牌'; el('cardNumber').value=''; el('cardTeamHome').classList.add('on'); el('cardTeamAway').classList.remove('on'); show('cardModal',true); }
 el('btnYellow').onclick=()=>{ if(!el('btnYellow').disabled)openCard('YELLOW'); };
 el('btnRed').onclick=()=>{ if(!el('btnRed').disabled)openCard('RED'); };
@@ -262,32 +278,28 @@ el('cardTeamHome').onclick=()=>{ cardSide='HOME'; el('cardTeamHome').classList.a
 el('cardTeamAway').onclick=()=>{ cardSide='AWAY'; el('cardTeamAway').classList.add('on'); el('cardTeamHome').classList.remove('on'); };
 el('cardCancel').onclick=()=>show('cardModal',false);
 el('cardConfirm').onclick=()=>{ const n=el('cardNumber').value.trim(); if(!validNumber(n)){el('status').textContent='请输入有效球员号码';return;} show('cardModal',false); queueIntent({type:cardType,side:cardSide,player:{number:n}}); };
-// sub modal
 el('btnSub').onclick=()=>{ if(!el('btnSub').disabled){ subSide='HOME'; el('subOff').value=''; el('subOn').value=''; el('subTeamHome').classList.add('on'); el('subTeamAway').classList.remove('on'); show('subModal',true); } };
 el('subTeamHome').onclick=()=>{ subSide='HOME'; el('subTeamHome').classList.add('on'); el('subTeamAway').classList.remove('on'); };
 el('subTeamAway').onclick=()=>{ subSide='AWAY'; el('subTeamAway').classList.add('on'); el('subTeamHome').classList.remove('on'); };
 el('subCancel').onclick=()=>show('subModal',false);
 el('subConfirm').onclick=()=>{ const off=el('subOff').value.trim(),on=el('subOn').value.trim(); if(!validNumber(off)||!validNumber(on)||off===on){el('status').textContent='请输入不同且有效的号码';return;} show('subModal',false); queueIntent({type:'SUB',side:subSide,off:{number:off},on:{number:on}}); };
-// replay
-el('btnReplay').onclick=()=>{ if(!el('btnReplay').disabled)queueIntent({type:'REPLAY_LAST'}); };
+el('btnReplay').onclick=()=>{ if(!el('btnReplay').disabled){ el('status').textContent='回放准备…'; queueIntent({type:'REPLAY_LAST'}); } };
 el('btnReturn').onclick=()=>{ if(!el('btnReturn').disabled)queueIntent({type:'REPLAY_RETURN'}); };
 el('camMain').onclick=()=>{ if(!el('camMain').disabled)queueIntent({type:'CAMERA',camera:'MAIN'}); };
 el('camSecond').onclick=()=>{ if(!el('camSecond').disabled)queueIntent({type:'CAMERA',camera:'SECOND'}); };
-// penalties
 el('penHomeScoreBtn').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'HOME',outcome:'SCORED'});
 el('penHomeMiss').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'HOME',outcome:'MISSED'});
 el('penAwayScoreBtn').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'AWAY',outcome:'SCORED'});
 el('penAwayMiss').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'AWAY',outcome:'MISSED'});
 el('penUndo').onclick=()=>{ const t=undoTarget(state?.penalties); if(t&&!el('penUndo').disabled)queueIntent({type:'UNDO_PENALTY_ATTEMPT',attemptId:t.attemptId}); };
 el('penEnd').onclick=()=>{ if(!el('penEnd').disabled&&confirm('结束点球大战并锁定结果？'))queueIntent({type:'FINISH_PENALTIES'}); };
-// settings
 el('btnMore').onclick=()=>show('setSheet',true);
 el('setClose').onclick=()=>show('setSheet',false);
 el('setRefresh').onclick=()=>run(async()=>{ await sync(); el('status').textContent='已同步'; });
 el('setRetry').onclick=()=>run(send);
 el('setPeriod').onchange=()=>{ if(!el('setPeriod').disabled&&el('setPeriod').value!==state?.period)queueIntent({type:'SET_PERIOD',period:el('setPeriod').value}); };
-el('setNewMatch').onclick=()=>{ const h=el('setNewHome').value.trim(),a=el('setNewAway').value.trim(); if(!h||!a){el('status').textContent='请填写新主/客队';return;} if(!confirm('清除当前比赛并开启「'+h+' vs '+a+'」？不可恢复。'))return; show('setSheet',false); queueIntent({type:'NEW_MATCH',home:h,away:a}); };
-el('setEndMatch').onclick=()=>{ if(!el('setEndMatch').disabled&&confirm('结束本场比赛？'))queueIntent({type:'SET_PERIOD',period:'FT'}); };
+el('setNewMatch').onclick=()=>{ const h=el('setNewHome').value.trim(),a=el('setNewAway').value.trim(); if(!h||!a){el('status').textContent='请填写新主/客队';return;} if(!confirm('创建新比赛将清空当前比分、事件和点球数据，不可恢复。确认？'))return; show('setSheet',false); queueIntent({type:'NEW_MATCH',home:h,away:a}); };
+el('setEndMatch').onclick=()=>{ if(!el('setEndMatch').disabled&&confirm('结束比赛？ '+state.home+' '+state.homeScore+' : '+state.awayScore+' '+state.away+'。结束后将锁定普通比赛事件。'))queueIntent({type:'SET_PERIOD',period:'FT'}); };
 el('setRePair').onclick=()=>{ show('setSheet',false); token=''; state=null; show('pairCard',true); controls(); };
 window.addEventListener('pageshow',()=>{lastSync=0;controls();});
 window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue='';}});

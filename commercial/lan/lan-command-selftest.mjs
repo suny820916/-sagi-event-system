@@ -61,6 +61,7 @@ try {
   const saved = new Map();
   let sent = [], fail = true, score = 0, offline = false, expired = false, reads = 0;
   let poll, pageShow, running = false, period = 'PRE';
+  let homeColor = '#1263c9', awayColor = '#aa421c';
   const penalties = {started:false,finished:false,home:0,away:0,history:[]};
   function boot() {
     const elements = new Map();
@@ -81,7 +82,7 @@ try {
         reads++;
         if (offline) throw new Error('offline');
         if (expired) return {ok:false,status:401,json:async()=>({error:'expired'})};
-        data = { state: { fixtureId: 'test-match', revision: score, homeScore: score, awayScore: 0, period, penalties, clock: { running, elapsedSeconds: 17 } } };
+        data = { state: { fixtureId: 'test-match', revision: score, sequence: score, home: '主队', away: '客队', homeColor, awayColor, activeCamera: 'MAIN', homeScore: score, awayScore: 0, period, penalties, clock: { running, elapsedSeconds: 17 } } };
       }
       else {
         const command = JSON.parse(opts.body);
@@ -169,7 +170,9 @@ try {
   assert.equal(sent[4].side,'AWAY');
   assert.deepEqual(sent[4].off,{number:'12'});
   assert.deepEqual(sent[4].on,{number:'8'});
-  assert.equal(phone('clockToggle').disabled,true);
+  // elapsed>0 means a resumed clock even in PRE: button offers 继续, not disabled.
+  assert.equal(phone('clockToggle').disabled,false);
+  assert.equal(phone('clockToggle').textContent,'继续');
   period = '1H'; await tick();
   assert.equal(phone('clockToggle').disabled,false);
   assert.equal(phone('periodLabel').textContent,'上半场');
@@ -422,6 +425,28 @@ try {
     releaseReadFailure();
     await new Promise(resolve => failingRead.server.close(resolve));
   }
+  // ---- V2 UI polish regressions (mobile sim) ----
+  period = '1H'; running = false; await tick();
+  assert.equal(phone('clockToggle').textContent, '继续');
+  running = true; await tick();
+  assert.equal(phone('clockToggle').textContent, '暂停');
+  period = 'FT'; await tick();
+  assert.equal(phone('clockToggle').disabled, true);
+  period = '1H'; running = false;
+  homeColor = '#ffffff'; await tick();
+  assert.equal(phone('goalHome').style.background, '#14181c', 'light team color must not wash out button');
+  assert.equal(phone('goalHome').style.color, '#ffffff');
+  homeColor = '#0a3a8c'; await tick();
+  assert.equal(phone('goalHome').style.background, '#0a3a8c');
+  assert.equal(phone('goalHome').style.color, '#ffffff');
+  fail = false;
+  phone('goalHome').onclick(); await imm();
+  assert.match(phone('goalHome').textContent, /\+1 ✓/, 'goal success feedback');
+  period = 'PEN'; penalties.finished = false; penalties.started = true;
+  penalties.home = 5; penalties.away = 5; penalties.history = [];
+  for (let i = 0; i < 5; i++) { penalties.history.push({ attemptId: 'h' + i, side: 'HOME', outcome: 'SCORED' }); penalties.history.push({ attemptId: 'a' + i, side: 'AWAY', outcome: 'SCORED' }); }
+  await tick();
+  assert.equal(phone('penSD').style.display, 'block', 'sudden-death indicator after 5 tied rounds');
   console.log('lan-command-selftest PASS');
 } finally {
   await new Promise(resolve => g.server.close(resolve));
