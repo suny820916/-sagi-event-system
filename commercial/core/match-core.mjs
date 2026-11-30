@@ -76,6 +76,9 @@ export function createInitialMatchState(meta) {
     clock: {
       running: false,
       elapsedSeconds: 0,
+      halfMinutes: 45,
+      mode: "cumulative",
+      stoppageMinutes: 0,
     },
     penalties: {
       started: false,
@@ -128,6 +131,9 @@ export function hydrateMatchState(raw) {
   next.clock = {
     running: !!raw.clock?.running,
     elapsedSeconds: asNonNegativeInt(raw.clock?.elapsedSeconds),
+    halfMinutes: Math.min(120, Math.max(1, asNonNegativeInt(raw.clock?.halfMinutes) || 45)),
+    mode: raw.clock?.mode === "perhalf" ? "perhalf" : "cumulative",
+    stoppageMinutes: Math.min(30, asNonNegativeInt(raw.clock?.stoppageMinutes)),
   };
   next.penalties = {
     started: !!raw.penalties?.started,
@@ -280,18 +286,34 @@ export function applyCommand(currentState, command) {
   } else if (type === "SET_PERIOD") {
     const period = String(command.period ?? "").toUpperCase();
     if (!PERIODS.has(period)) throw new Error("INVALID_PERIOD");
+    const prev = state.period;
     state.period = period;
     if (["PRE", "HT", "ET_BREAK", "PEN", "FT"].includes(period)) state.clock.running = false;
+    // Per-half mode restarts the clock each half; cumulative keeps counting.
+    if (state.clock.mode === "perhalf" && period !== prev && ["1H", "2H", "ET1", "ET2"].includes(period)) {
+      state.clock.elapsedSeconds = 0;
+      state.clock.stoppageMinutes = 0;
+    }
   } else if (type === "SET_CLOCK_RUNNING") {
     if (typeof command.running !== "boolean" || "elapsedSeconds" in command) throw new Error("INVALID_CLOCK");
     if (command.running && !["1H", "2H", "ET1", "ET2"].includes(state.period)) throw new Error("INVALID_CLOCK_PERIOD");
     state.clock.running = command.running;
   } else if (type === "SET_CLOCK") {
     if (typeof command.running !== "boolean" || !Number.isSafeInteger(command.elapsedSeconds) || command.elapsedSeconds < 0) throw new Error("INVALID_CLOCK");
-    state.clock = {
-      running: command.running,
-      elapsedSeconds: command.elapsedSeconds,
-    };
+    state.clock = { ...state.clock, running: command.running, elapsedSeconds: command.elapsedSeconds };
+  } else if (type === "SET_CLOCK_CONFIG") {
+    const hm = command.halfMinutes;
+    if (!Number.isSafeInteger(hm) || hm < 1 || hm > 120) throw new Error("INVALID_HALF_MINUTES");
+    if (command.mode !== "cumulative" && command.mode !== "perhalf") throw new Error("INVALID_CLOCK_MODE");
+    state.clock.halfMinutes = hm;
+    state.clock.mode = command.mode;
+  } else if (type === "SET_STOPPAGE") {
+    const m = command.minutes;
+    if (!Number.isSafeInteger(m) || m < 0 || m > 30) throw new Error("INVALID_STOPPAGE");
+    state.clock.stoppageMinutes = m;
+  } else if (type === "RESET_CLOCK") {
+    state.clock.elapsedSeconds = 0;
+    state.clock.running = false;
   } else if (type === "SET_SCOREBOARD") {
     if ("visible" in command) state.scoreboardVisible = !!command.visible;
     if ("frozen" in command) state.scoreboardFrozen = !!command.frozen;

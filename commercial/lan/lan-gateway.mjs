@@ -132,7 +132,7 @@ export function createLanGateway({
         if (!pairing.verify(token)) return reply(res, 401, { error: 'UNAUTHORIZED' });
         // Only football state commands may cross this mobile gateway. Never forward
         // arbitrary vMix or administrative operations from a paired phone.
-        const allowed = new Set(['GOAL', 'SCORE_ADJUST', 'YELLOW', 'RED', 'SUB', 'SET_CLOCK_RUNNING', 'SET_CLOCK', 'HALF_TIME', 'FULL_TIME', 'START_PENALTIES', 'PENALTY_ATTEMPT', 'UNDO_PENALTY_ATTEMPT', 'FINISH_PENALTIES', 'SET_PERIOD', 'NEW_MATCH', 'REPLAY_LAST', 'REPLAY_RETURN', 'CAMERA']);
+        const allowed = new Set(['GOAL', 'SCORE_ADJUST', 'YELLOW', 'RED', 'SUB', 'SET_CLOCK_RUNNING', 'SET_CLOCK', 'HALF_TIME', 'FULL_TIME', 'START_PENALTIES', 'PENALTY_ATTEMPT', 'UNDO_PENALTY_ATTEMPT', 'FINISH_PENALTIES', 'SET_PERIOD', 'NEW_MATCH', 'REPLAY_LAST', 'REPLAY_RETURN', 'CAMERA', 'SET_CLOCK_CONFIG', 'SET_STOPPAGE', 'RESET_CLOCK']);
         if (!allowed.has(body.type)) return reply(res, 403, { error: 'COMMAND_NOT_ALLOWED' });
         const result = await submitCommand(body);
         // Revocation during an asynchronous command must not disclose the result.

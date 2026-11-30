@@ -109,6 +109,9 @@ input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid v
 <div class="sheet hidden" id="setSheet"><div class="box"><h3>更多 / 设置</h3>
   <div class="row"><button id="setRefresh">同步比分</button><button id="setRetry">重试原指令</button></div>
   <label>阶段</label><select id="setPeriod"><option value="PRE">赛前</option><option value="1H">上半场</option><option value="HT">中场</option><option value="2H">下半场</option><option value="ET1">加时上</option><option value="ET_BREAK">加时中场</option><option value="ET2">加时下</option><option value="FT">全场结束</option></select>
+  <div class="grid2"><div><label>半场时长(分)</label><select id="setHalf"><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option><option>35</option><option>40</option><option selected>45</option></select></div><div><label>计时模式</label><select id="setMode"><option value="cumulative">累计计时</option><option value="perhalf">每半场清零</option></select></div></div>
+  <div class="grid2"><div><label>补时(分)</label><select id="setStop"><option value="0">0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div><div><label>时间校正(秒)</label><input id="setClockSec" inputmode="numeric" placeholder="如 2700"></div></div>
+  <div class="row"><button id="setClockApply">应用校正</button><button id="setClockReset" class="danger">清零本阶段</button></div>
   <label>新主队</label><input id="setNewHome" placeholder="主队名"><label>新客队</label><input id="setNewAway" placeholder="客队名">
   <div class="row"><button id="setNewMatch" class="outline">创建新比赛</button><button id="setEndMatch" class="danger">结束比赛</button></div>
   <div class="row"><button id="setRePair" class="ghost">重新配对</button><button id="setClose" class="ghost">关闭</button></div>
@@ -138,6 +141,10 @@ function validIntent(c){
   if(c.type==='PENALTY_ATTEMPT') return ['SCORED','MISSED'].includes(c.outcome)&&['HOME','AWAY'].includes(c.side);
   if(c.type==='SET_CLOCK_RUNNING') return typeof c.running==='boolean'&&!('elapsedSeconds' in c)&&!('side' in c);
   if(c.type==='SET_PERIOD') return PERIODS.includes(c.period)&&!('side' in c);
+  if(c.type==='SET_CLOCK_CONFIG') return Number.isSafeInteger(c.halfMinutes)&&c.halfMinutes>=1&&c.halfMinutes<=120&&(c.mode==='cumulative'||c.mode==='perhalf');
+  if(c.type==='SET_STOPPAGE') return Number.isSafeInteger(c.minutes)&&c.minutes>=0&&c.minutes<=30;
+  if(c.type==='RESET_CLOCK') return !('side' in c);
+  if(c.type==='SET_CLOCK') return typeof c.running==='boolean'&&Number.isSafeInteger(c.elapsedSeconds)&&c.elapsedSeconds>=0;
   if(c.type==='START_PENALTIES'||c.type==='FINISH_PENALTIES'||c.type==='REPLAY_LAST'||c.type==='REPLAY_RETURN') return !('side' in c);
   if(c.type==='CAMERA') return ['MAIN','SECOND'].includes(c.camera);
   if(c.type==='NEW_MATCH') return typeof c.home==='string'&&c.home.trim()&&typeof c.away==='string'&&c.away.trim();
@@ -194,7 +201,11 @@ async function sync(){
   paintTeam(el('goalHome'),el('homeChip'),el('homeName'),state.homeColor);
   paintTeam(el('goalAway'),el('awayChip'),el('awayName'),state.awayColor);
   const c=state.clock||{};
-  el('clockBig').textContent=Math.floor((c.elapsedSeconds||0)/60)+':'+String((c.elapsedSeconds||0)%60).padStart(2,'0');
+  let disp=c.elapsedSeconds||0; const half=(c.halfMinutes||45)*60;
+  if(c.mode==='cumulative'){ if(state.period==='2H')disp+=half; else if(state.period==='ET1')disp+=90*60; else if(state.period==='ET2')disp+=(90+(c.halfMinutes||15))*60; }
+  let ct=Math.floor(disp/60)+':'+String(disp%60).padStart(2,'0');
+  if(['1H','2H','ET1','ET2'].includes(state.period)&&c.stoppageMinutes>0&&(c.elapsedSeconds||0)>=half)ct+=' +'+c.stoppageMinutes;
+  el('clockBig').textContent=ct;
   el('periodLabel').textContent=PN[state.period]||state.period;
   el('sbPeriod').textContent=PN[state.period]||state.period;
   const pen=state.period==='PEN';
@@ -210,6 +221,7 @@ async function sync(){
     el('penHomeHist').innerHTML=hist(p,'HOME'); el('penAwayHist').innerHTML=hist(p,'AWAY');
   }
   if(PERIODS.includes(state.period)) el('setPeriod').value=state.period;
+  el('setHalf').value=String(c.halfMinutes||45); el('setMode').value=c.mode||'cumulative'; el('setStop').value=String(c.stoppageMinutes||0);
   try{ const st=await api('status'); const on=st.vmix&&st.vmix.connected; el('sbVmix').textContent='vMix · '+(on?'正常':'未连接'); el('sbVmix').className='st '+(on?'ok':'bad'); }catch{}
   controls();
 }
@@ -232,6 +244,7 @@ function controls(){
   el('setNewMatch').disabled=!storageReady||!token||!fresh()||busy||!!pending;
   el('setEndMatch').disabled=!base;
   el('setPeriod').disabled=!base;
+  for(const id of ['setHalf','setMode','setStop','setClockApply','setClockReset']) el(id).disabled=!base;
   el('camMain').disabled=!base; el('camSecond').disabled=!base;
   el('camMain').classList.toggle('on',state?.activeCamera==='MAIN');
   el('camSecond').classList.toggle('on',state?.activeCamera==='SECOND');
@@ -298,6 +311,11 @@ el('setClose').onclick=()=>show('setSheet',false);
 el('setRefresh').onclick=()=>run(async()=>{ await sync(); el('status').textContent='已同步'; });
 el('setRetry').onclick=()=>run(send);
 el('setPeriod').onchange=()=>{ if(!el('setPeriod').disabled&&el('setPeriod').value!==state?.period)queueIntent({type:'SET_PERIOD',period:el('setPeriod').value}); };
+el('setHalf').onchange=()=>{ if(!el('setHalf').disabled)queueIntent({type:'SET_CLOCK_CONFIG',halfMinutes:+el('setHalf').value,mode:el('setMode').value}); };
+el('setMode').onchange=()=>{ if(!el('setMode').disabled)queueIntent({type:'SET_CLOCK_CONFIG',halfMinutes:+el('setHalf').value,mode:el('setMode').value}); };
+el('setStop').onchange=()=>{ if(!el('setStop').disabled)queueIntent({type:'SET_STOPPAGE',minutes:+el('setStop').value}); };
+el('setClockApply').onclick=()=>{ const v=+el('setClockSec').value; if(!Number.isSafeInteger(v)||v<0){el('status').textContent='请输入有效秒数';return;} if(confirm('将当前阶段时间校正为 '+Math.floor(v/60)+':'+String(v%60).padStart(2,'0')+'？'))queueIntent({type:'SET_CLOCK',running:!!state.clock.running,elapsedSeconds:v}); };
+el('setClockReset').onclick=()=>{ if(confirm('清零当前阶段时间？重大时间修改需确认。'))queueIntent({type:'RESET_CLOCK'}); };
 el('setNewMatch').onclick=()=>{ const h=el('setNewHome').value.trim(),a=el('setNewAway').value.trim(); if(!h||!a){el('status').textContent='请填写新主/客队';return;} if(!confirm('创建新比赛将清空当前比分、事件和点球数据，不可恢复。确认？'))return; show('setSheet',false); queueIntent({type:'NEW_MATCH',home:h,away:a}); };
 el('setEndMatch').onclick=()=>{ if(!el('setEndMatch').disabled&&confirm('结束比赛？ '+state.home+' '+state.homeScore+' : '+state.awayScore+' '+state.away+'。结束后将锁定普通比赛事件。'))queueIntent({type:'SET_PERIOD',period:'FT'}); };
 el('setRePair').onclick=()=>{ show('setSheet',false); token=''; state=null; show('pairCard',true); controls(); };

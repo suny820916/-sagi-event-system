@@ -1,0 +1,27 @@
+# SAGI BROADCAST Commercial Lite V1.0 — Release Board
+
+分支：`commercial-lite-v1`（自 commercial-v1.0 @843cdf8）。V4.40 Stable 与 main 永久保护，不在此开发。
+状态分级：IMPLEMENTED / AUTOMATED VERIFIED / REAL HARDWARE VERIFIED。仅真机通过才标 RELEASE READY。
+
+| Phase | 范围 | 状态 |
+|---|---|---|
+| 0 | 真实基线 + V4.40/Commercial 审计 | AUTOMATED VERIFIED（27 自测） |
+| 1 | 建立 commercial-lite-v1 | IMPLEMENTED |
+| 2 | V4.40 核心复用（图形/队徽/队色/GOAL/牌/点球/回放包装） | AUTOMATED VERIFIED（复用 commercial 包装，真机待 M2） |
+| 3 | 比赛状态+时间+补时+点球 | AUTOMATED VERIFIED（半场时长/累计/每半场清零/补时不自动结束/校正/清零二次确认/点球突然死亡） |
+| 4 | 手机 V2 | AUTOMATED VERIFIED（V2 精修+回归；真机 Safari 待 M2） |
+| 5 | vMix Camera+Replay+Graphics | IMPLEMENTED（一键回放待补「返回回放前 Program」；readback 已有） |
+| 6 | 离线/恢复/稳定性 | AUTOMATED VERIFIED（journal/snapshot/幂等/重连；4h soak/断电待 M1） |
+| 7 | Windows 商业 Shell | IMPLEMENTED（GUI 主界面+高级/诊断；首启引导待补） |
+| 8 | License | IMPLEMENTED（设备身份+离线验证+grace；不中断直播待验证） |
+| 9 | Installer/Upgrade/Rollback | IMPLEMENTED（install/upgrade/rollback 脚本+smoke；卸载/签名净机待 M3） |
+| 10 | Diagnostics/Export | IMPLEMENTED（export 已有；一键诊断包待补） |
+| 11 | 完整自动测试 | AUTOMATED VERIFIED（27 自测） |
+| 12 | Release Candidate | 未进入（FEATURE FREEZE 后只修缺陷） |
+
+## 待办（最高优先）
+1. 一键 Replay 返回「回放前 Program」（禁止固定 Camera1）+ 失败不影响 MatchState。
+2. 一键诊断包（版本/Windows/vMix/引擎/LAN/日志，不含密钥）。
+3. Windows 首启引导（检测 vMix→创建比赛→球队/颜色→Broadcast Input→手机连接）。
+4. 卸载 + 升级保留数据验证。
+5. 真机 M1/M2/M3 → RELEASE READY。

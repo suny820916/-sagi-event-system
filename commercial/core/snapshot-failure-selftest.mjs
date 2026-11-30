@@ -32,7 +32,7 @@ let clockState = createInitialMatchState({fixtureId:'clock-validation',home:'主
 for (const period of ['PRE','HT','ET_BREAK','PEN','FT']) {
   clockState = applyCommand(clockState,{commandId:'run-'+period,type:'SET_CLOCK',running:true,elapsedSeconds:123}).state;
   clockState = applyCommand(clockState,{commandId:'period-'+period,type:'SET_PERIOD',period}).state;
-  assert.deepEqual(clockState.clock,{running:false,elapsedSeconds:123});
+  assert.deepEqual(clockState.clock,{running:false,elapsedSeconds:123,halfMinutes:45,mode:'cumulative',stoppageMinutes:0});
 }
 // Validate malformed clock payloads in an active period; FT correctly rejects all mutations first.
 const clockValidationState = applyCommand(createInitialMatchState({fixtureId:'clock-invalid',home:'主队',away:'客队'}),{commandId:'begin-first-half',type:'SET_PERIOD',period:'1H'}).state;

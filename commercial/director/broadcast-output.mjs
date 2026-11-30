@@ -68,8 +68,14 @@ function drawPen(s){
 function draw(s){
  const last=s.event,previous=seen;
  seen={fixture:s.fixture,sequence:s.sequence};
- const minutes=String(Math.floor(s.elapsed/60)).padStart(2,'0');
- byId('clock').textContent=minutes+':'+String(s.elapsed%60).padStart(2,'0');
+ let disp=s.elapsed;
+ const half=(s.halfMinutes||45)*60;
+ if(s.clockMode==='cumulative'){ if(s.period==='2H')disp+=half; else if(s.period==='ET1')disp+=90*60; else if(s.period==='ET2')disp+=(90+ (s.halfMinutes||15))*60; }
+ const minutes=String(Math.floor(disp/60)).padStart(2,'0');
+ let clockTxt=minutes+':'+String(disp%60).padStart(2,'0');
+ const inHalf=['1H','2H','ET1','ET2'].includes(s.period);
+ if(inHalf && s.stoppageMinutes>0 && s.elapsed>=half) clockTxt+=' +'+s.stoppageMinutes;
+ byId('clock').textContent=clockTxt;
  byId('home').textContent=s.home;byId('away').textContent=s.away;
  document.body.style.setProperty('--home',s.homeColor||'#1263c9');
  document.body.style.setProperty('--away',s.awayColor||'#aa421c');
@@ -144,6 +150,7 @@ export function serveBroadcastOutput(req, res, route, getState) {
       homeColor: state.homeColor, awayColor: state.awayColor, competition: state.competition,
       homeCrest: state.homeCrest, awayCrest: state.awayCrest,
       elapsed: state.clock.elapsedSeconds, visible: state.scoreboardVisible,
+      halfMinutes: state.clock.halfMinutes, clockMode: state.clock.mode, stoppageMinutes: state.clock.stoppageMinutes, period: state.period,
       event: event && {
         type: event.type, side: event.side, sequence: event.sequence,
         ...(['YELLOW', 'RED'].includes(event.type) && event.player ? {

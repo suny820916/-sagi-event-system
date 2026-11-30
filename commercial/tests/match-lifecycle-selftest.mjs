@@ -39,6 +39,26 @@ s = cmd(s, 'CAMERA', { camera: 'MAIN' });
 assert.equal(s.activeCamera, 'MAIN');
 assert.throws(() => cmd(s, 'CAMERA', { camera: 'BOGUS' }), /INVALID_CAMERA/);
 
+// Clock config / stoppage / per-half vs cumulative / reset / correction.
+s = cmd(s, 'SET_CLOCK_CONFIG', { halfMinutes: 10, mode: 'perhalf' });
+assert.equal(s.clock.halfMinutes, 10); assert.equal(s.clock.mode, 'perhalf');
+s = cmd(s, 'SET_PERIOD', { period: '1H' });
+s = cmd(s, 'SET_CLOCK', { running: true, elapsedSeconds: 600 });
+s = cmd(s, 'SET_STOPPAGE', { minutes: 3 });
+assert.equal(s.clock.stoppageMinutes, 3);
+s = cmd(s, 'SET_PERIOD', { period: '2H' });
+assert.equal(s.clock.elapsedSeconds, 0, 'per-half resets on new half');
+assert.equal(s.clock.stoppageMinutes, 0);
+s = cmd(s, 'SET_CLOCK_CONFIG', { halfMinutes: 10, mode: 'cumulative' });
+s = cmd(s, 'SET_CLOCK', { running: true, elapsedSeconds: 600 });
+s = cmd(s, 'SET_PERIOD', { period: 'HT' });
+s = cmd(s, 'SET_PERIOD', { period: '2H' });
+assert.equal(s.clock.elapsedSeconds, 600, 'cumulative keeps counting');
+s = cmd(s, 'RESET_CLOCK');
+assert.equal(s.clock.elapsedSeconds, 0); assert.equal(s.clock.running, false);
+assert.throws(() => cmd(s, 'SET_STOPPAGE', { minutes: 99 }), /INVALID_STOPPAGE/);
+assert.throws(() => cmd(s, 'SET_CLOCK_CONFIG', { halfMinutes: 0, mode: 'cumulative' }), /INVALID_HALF_MINUTES/);
+
 // Replay control commands record markers / clear event.
 s = cmd(s, 'REPLAY_LAST');
 assert.equal(s.replayMarkers.length, 1);
