@@ -145,13 +145,23 @@ function Stop-SagiHost {
     finally { $script:sagiHost.Dispose(); $script:sagiHost = $null }
 }
 function Get-LanIP {
+    # Prefer the interface that owns the default route (the real LAN/Wi‑Fi uplink),
+    # not a virtual/secondary adapter.
     try {
-        $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1 -ExpandProperty IPAddress
+        $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric | Select-Object -First 1
+        if ($route) {
+            $addr = Get-NetIPAddress -InterfaceIndex $route.ifIndex -AddressFamily IPv4 -ErrorAction Stop | Select-Object -First 1 -ExpandProperty IPAddress
+            if ($addr) { return $addr }
+        }
+    } catch {}
+    try {
+        $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1 -ExpandProperty IPAddress
         if ($ip) { return $ip }
     } catch {}
     return '127.0.0.1'
 }
 $lan.Text = Get-LanIP
+$lan.ReadOnly = $false
 
 function Set-RunningUI($on) {
     $btnPair.Enabled = $on; $btnVmixAdd.Enabled = $on; $btnVmixRefresh.Enabled = $on
