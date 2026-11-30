@@ -7,7 +7,8 @@ import { VMixAdapter } from '../core/vmix-adapter.mjs';
 import { createLocalServer } from '../core/local-server.mjs';
 
 // Fake vMix transport: active input switches on replay play / cut.
-let active = 1;
+// Pre-replay program is 2 (NOT the configured fallback 1) to prove return-to-prior.
+let active = 2;
 const cues = [];
 const fakeFetch = async url => {
   const u = new URL(url);
@@ -28,8 +29,8 @@ assert.equal(cues[0].value, '8');
 const r = await rc.returnLive();
 assert.equal(r.ok, true); assert.equal(r.confirmed, true);
 assert.deepEqual(cues.slice(2).map(c => c.fn), ['ReplayStopEvents', 'Cut']);
-assert.equal(cues[3].input, '1');
-assert.equal(active, 1);
+assert.equal(cues[3].input, '2', 'must return to pre-replay program, not fixed fallback');
+assert.equal(active, 2);
 
 // Invalid replay window is rejected by the adapter (no cue dispatched).
 const bad = await rc.triggerReplay(200);

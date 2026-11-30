@@ -6,6 +6,7 @@ export function createReplayController({ adapter, programInput, readDelayMs = 60
   if (!adapter || typeof adapter.cue !== 'function') throw new Error('ADAPTER_REQUIRED');
   if (typeof programInput !== 'string' || !programInput.trim()) throw new Error('PROGRAM_INPUT_REQUIRED');
   let busy = false;
+  let priorProgram = null;
 
   async function activeKey() {
     const h = await adapter.health();
@@ -31,6 +32,7 @@ export function createReplayController({ adapter, programInput, readDelayMs = 60
       busy = true;
       try {
         const before = await activeKey();
+        if (before !== null) priorProgram = before;
         const mark = await adapter.cue({ functionName: 'ReplayMarkInOutLive', value: seconds });
         if (!mark.ok) return { ok: false, code: mark.code };
         const play = await adapter.cue({ functionName: 'ReplayPlayLastEventToOutput' });
@@ -41,16 +43,19 @@ export function createReplayController({ adapter, programInput, readDelayMs = 60
       } catch (e) { return { ok: false, code: 'REPLAY_FAILED' }; }
       finally { busy = false; }
     },
-    // Stop replay events and cut back to the program input, read-back confirmed.
+    // Stop replay events and cut back to the PRE-replay program (never a fixed
+    // camera), read-back confirmed. Falls back to configured programInput.
     async returnLive() {
       if (busy) return { ok: false, code: 'REPLAY_BUSY' };
       busy = true;
+      const target = priorProgram ?? programInput;
       try {
         await adapter.cue({ functionName: 'ReplayStopEvents' });
-        const cut = await adapter.cue({ functionName: 'Cut', input: programInput });
+        const cut = await adapter.cue({ functionName: 'Cut', input: String(target) });
         if (!cut.ok) return { ok: false, code: cut.code };
         await sleep(readDelayMs);
-        const confirmed = await waitActive(a => String(a) === String(programInput) || a === Number(programInput));
+        const confirmed = await waitActive(a => a === Number(target));
+        priorProgram = null;
         return { ok: true, confirmed };
       } catch (e) { return { ok: false, code: 'RETURN_FAILED' }; }
       finally { busy = false; }
