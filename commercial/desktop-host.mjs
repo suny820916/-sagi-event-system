@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startCommercialRuntime } from './runtime.mjs';
 import { createLicenseCache } from './core/license-device.mjs';
+import { collectDiagnostics } from './core/diagnostics.mjs';
 
 function vendorPublicKey() {
   if (process.env.SAGI_VENDOR_PUBLIC_KEY_PEM) return process.env.SAGI_VENDOR_PUBLIC_KEY_PEM;
@@ -54,6 +55,12 @@ try {
       }
       if (command === 'vmix-status') { reply({ ok: true, vmix: await vmixStatus() }); continue; }
       if (command === 'phones') { reply({ ok: true, phones: runtime.phoneCount() }); continue; }
+      if (command === 'diagnostics') {
+        let eng = null; try { eng = await engineState(); } catch {}
+        let vmix = null; try { vmix = await vmixStatus(); } catch {}
+        reply({ ok: true, diagnostics: collectDiagnostics({ engine: eng, vmix, phones: runtime.phoneCount(), lan: { host: options.lanHost } }) });
+        continue;
+      }
       if (msg && msg.cmd === 'vmix-add-input') {
         try {
           const r = await fetch('http://127.0.0.1:8088/api/?Function=AddInput&Value=' + encodeURIComponent('Browser|' + runtime.broadcastUrl), { signal: AbortSignal.timeout(4000) });

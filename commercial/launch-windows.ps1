@@ -154,6 +154,7 @@ $btnHomeCrest.Add_Click({ Read-Crest 'home' })
 $btnAwayCrest.Add_Click({ Read-Crest 'away' })
 $btnExport = New-Object Windows.Forms.Button; $btnExport.Text = '导出比赛数据'; $btnExport.SetBounds(320, 66, 130, 26); $btnExport.FlatStyle = 'Flat'; $btnExport.BackColor = $C_PANEL; $btnExport.ForeColor = $C_TEXT; $btnExport.FlatAppearance.BorderColor = $C_LINE; $btnExport.Enabled = $false; $advPanel.Controls.Add($btnExport)
 $btnLicense = New-Object Windows.Forms.Button; $btnLicense.Text = '刷新授权状态'; $btnLicense.SetBounds(460, 66, 130, 26); $btnLicense.FlatStyle = 'Flat'; $btnLicense.BackColor = $C_PANEL; $btnLicense.ForeColor = $C_TEXT; $btnLicense.FlatAppearance.BorderColor = $C_LINE; $btnLicense.Enabled = $false; $advPanel.Controls.Add($btnLicense)
+$btnDiag = New-Object Windows.Forms.Button; $btnDiag.Text = '一键诊断包'; $btnDiag.SetBounds(600, 66, 130, 26); $btnDiag.FlatStyle = 'Flat'; $btnDiag.BackColor = $C_PANEL; $btnDiag.ForeColor = $C_TEXT; $btnDiag.FlatAppearance.BorderColor = $C_LINE; $btnDiag.Enabled = $false; $advPanel.Controls.Add($btnDiag)
 $diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 162, 726, 44); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
 
 # ================= protocol =================
@@ -191,7 +192,7 @@ $lan.ReadOnly = $false
 
 function Set-RunningUI($on) {
     $btnPair.Enabled = $on; $btnVmixAdd.Enabled = $on; $btnVmixRefresh.Enabled = $on
-    $scoreOn.Enabled = $on; $scoreOff.Enabled = $on; $btnExport.Enabled = $on; $btnLicense.Enabled = $on
+    $scoreOn.Enabled = $on; $scoreOff.Enabled = $on; $btnExport.Enabled = $on; $btnLicense.Enabled = $on; $btnDiag.Enabled = $on
     $btnNew.Enabled = $on; $btnBegin.Enabled = $on; $btnEnd.Enabled = $on
     $btnStart.Enabled = -not $on
 }
@@ -289,6 +290,18 @@ function Show-License {
     } catch { $diagLabel.Text = '授权状态读取失败。' }
 }
 $btnLicense.Add_Click({ Show-License })
+$btnDiag.Add_Click({
+    try {
+        $reply = Send-HostLine 'diagnostics'
+        $dialog = New-Object Windows.Forms.SaveFileDialog
+        $dialog.Filter = '诊断包 JSON|*.json'
+        $dialog.FileName = 'sagi-diagnostics-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json'
+        if ($dialog.ShowDialog() -eq [Windows.Forms.DialogResult]::OK) {
+            [IO.File]::WriteAllText($dialog.FileName, ($reply.diagnostics | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
+            $status.Text = '诊断包已保存（不含密钥）：' + $dialog.FileName
+        }
+    } catch { $status.Text = '诊断包生成失败：' + $_.Exception.Message }
+})
 $btnAdv.Add_Click({ $advPanel.Visible = -not $advPanel.Visible })
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 3000

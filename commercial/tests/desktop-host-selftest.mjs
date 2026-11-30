@@ -70,6 +70,13 @@ try {
   const lic = await host.next();
   assert.equal(lic.ok, true);
   assert.equal(lic.license.status, 'unlicensed', 'no vendor public key shipped by default');
+  host.send('diagnostics');
+  const dg = await host.next();
+  assert.equal(dg.ok, true);
+  assert.ok(dg.diagnostics.windows.platform);
+  assert.equal(dg.diagnostics.software.name, 'SAGI BROADCAST Commercial Lite');
+  const dgText = JSON.stringify(dg.diagnostics);
+  assert.ok(!/privateKey|private_key|password|Bearer /i.test(dgText), 'diagnostics must not leak secrets');
 
   host.send('bogus-operator-command');
   assert.deepEqual(await host.next(), { ok: false, error: 'INVALID_OPERATOR_COMMAND' });

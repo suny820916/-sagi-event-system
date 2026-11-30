@@ -10,12 +10,12 @@
 | 2 | V4.40 核心复用（图形/队徽/队色/GOAL/牌/点球/回放包装） | AUTOMATED VERIFIED（复用 commercial 包装，真机待 M2） |
 | 3 | 比赛状态+时间+补时+点球 | AUTOMATED VERIFIED（半场时长/累计/每半场清零/补时不自动结束/校正/清零二次确认/点球突然死亡） |
 | 4 | 手机 V2 | AUTOMATED VERIFIED（V2 精修+回归；真机 Safari 待 M2） |
-| 5 | vMix Camera+Replay+Graphics | IMPLEMENTED（一键回放待补「返回回放前 Program」；readback 已有） |
+| 5 | vMix Camera+Replay+Graphics | AUTOMATED VERIFIED（一键回放返回回放前 Program+readback；真机待 M2） |
 | 6 | 离线/恢复/稳定性 | AUTOMATED VERIFIED（journal/snapshot/幂等/重连；4h soak/断电待 M1） |
 | 7 | Windows 商业 Shell | IMPLEMENTED（GUI 主界面+高级/诊断；首启引导待补） |
 | 8 | License | IMPLEMENTED（设备身份+离线验证+grace；不中断直播待验证） |
 | 9 | Installer/Upgrade/Rollback | IMPLEMENTED（install/upgrade/rollback 脚本+smoke；卸载/签名净机待 M3） |
-| 10 | Diagnostics/Export | IMPLEMENTED（export 已有；一键诊断包待补） |
+| 10 | Diagnostics/Export | AUTOMATED VERIFIED（export + 一键诊断包，不含密钥） |
 | 11 | 完整自动测试 | AUTOMATED VERIFIED（27 自测） |
 | 12 | Release Candidate | 未进入（FEATURE FREEZE 后只修缺陷） |
 
