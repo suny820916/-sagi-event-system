@@ -1,5 +1,5 @@
 // Experimental same-origin mobile console; no external assets or persistent tokens.
-export const mobileHtml = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SAGI 手机控制</title><h1>SAGI 手机控制</h1><p>实验版 · 仅限受信任局域网</p><label>配对码 <input id="code" inputmode="numeric" maxlength="6" autocomplete="off"></label><button id="pair">配对</button><p id="status" role="status">未配对</p><h2 id="score">— : —</h2><p id="clock">计时未同步</p><button id="clockStart" disabled>开始计时</button> <button id="clockPause" disabled>暂停计时</button><button id="home" disabled>主队进球</button> <button id="away" disabled>客队进球</button><p><label>球员号码 <input id="number" inputmode="numeric" maxlength="3"></label> <label>换上号码 <input id="onNumber" inputmode="numeric" maxlength="3"></label></p><button id="homeYellow" disabled>主队黄牌</button> <button id="awayYellow" disabled>客队黄牌</button> <button id="homeRed" disabled>主队红牌</button> <button id="awayRed" disabled>客队红牌</button> <button id="homeSub" disabled>主队换人</button> <button id="awaySub" disabled>客队换人</button><h2 id="penScore">点球未同步</h2><p id="penHome">主队：—</p><p id="penAway">客队：—</p><button id="homePenScore" disabled>主队罚进</button> <button id="homePenMiss" disabled>主队罚失</button> <button id="awayPenScore" disabled>客队罚进</button> <button id="awayPenMiss" disabled>客队罚失</button><button id="penUndo" disabled>撤销最后一次罚球</button><p id="penUndoTarget"></p><p><button id="refresh">同步比分</button><button id="retry" disabled>重试原指令</button></p><script src="/mobile.js" defer></script></html>`;
+export const mobileHtml = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SAGI 手机控制</title><h1>SAGI 手机控制</h1><p>实验版 · 仅限受信任局域网</p><label>配对码 <input id="code" inputmode="numeric" maxlength="6" autocomplete="off"></label><button id="pair">配对</button><p id="status" role="status">未配对</p><h2 id="score">— : —</h2><p id="clock">计时未同步</p><button id="clockStart" disabled>开始计时</button> <button id="clockPause" disabled>暂停计时</button><button id="home" disabled>主队进球</button> <button id="away" disabled>客队进球</button><p><label>球员号码 <input id="number" inputmode="numeric" maxlength="3"></label> <label>换上号码 <input id="onNumber" inputmode="numeric" maxlength="3"></label></p><button id="homeYellow" disabled>主队黄牌</button> <button id="awayYellow" disabled>客队黄牌</button> <button id="homeRed" disabled>主队红牌</button> <button id="awayRed" disabled>客队红牌</button> <button id="homeSub" disabled>主队换人</button> <button id="awaySub" disabled>客队换人</button><h2 id="penScore">点球未同步</h2><p id="penHome">主队：—</p><p id="penAway">客队：—</p><button id="homePenScore" disabled>主队罚进</button> <button id="homePenMiss" disabled>主队罚失</button> <button id="awayPenScore" disabled>客队罚进</button> <button id="awayPenMiss" disabled>客队罚失</button><button id="penUndo" disabled>撤销最后一次罚球</button><p id="penUndoTarget"></p><p><label>阶段 <select id="period" disabled><option value="PRE">赛前</option><option value="1H">上半场</option><option value="HT">中场</option><option value="2H">下半场</option><option value="ET1">加时上半场</option><option value="ET_BREAK">加时中场</option><option value="ET2">加时下半场</option><option value="FT">全场结束</option></select></label> <button id="penStart" disabled>开始点球大战</button> <button id="penFinish" disabled>结束点球大战</button></p><p><button id="refresh">同步比分</button><button id="retry" disabled>重试原指令</button></p><script src="/mobile.js" defer></script></html>`;
 export const mobileJs = `'use strict';
 const el = id => document.getElementById(id);
 let token = '', state = null, pending = null, busy = false, storageReady = true;
@@ -24,10 +24,13 @@ function renderPenaltyHistory(p) {
     el(id).textContent = label+'：'+(marks || (valid ? '尚未罚球' : '—'));
   }
 }
+const PERIODS = ['PRE','1H','HT','2H','ET1','ET_BREAK','ET2','FT'];
 function validIntent(c) {
   if (c.type === 'UNDO_PENALTY_ATTEMPT') return validAttemptId(c.attemptId) && !('side' in c);
   if (c.type === 'PENALTY_ATTEMPT') return ['SCORED','MISSED'].includes(c.outcome);
   if (c.type === 'SET_CLOCK_RUNNING') return typeof c.running === 'boolean' && !('elapsedSeconds' in c) && !('side' in c);
+  if (c.type === 'SET_PERIOD') return PERIODS.includes(c.period) && !('side' in c);
+  if (c.type === 'START_PENALTIES' || c.type === 'FINISH_PENALTIES') return !('side' in c);
   if (c.type === 'GOAL') return true;
   if (c.type === 'YELLOW' || c.type === 'RED') return validNumber(c.player?.number);
   if (c.type === 'SUB') return validNumber(c.off?.number) && validNumber(c.on?.number) && Number(c.off.number) !== Number(c.on.number);
@@ -40,7 +43,7 @@ try {
     pending = JSON.parse(raw);
     if (!pending || typeof pending.fixtureId !== 'string' || !pending.fixtureId ||
         !/^[a-f0-9]{32}$/.test(pending.commandId) || !validIntent(pending) ||
-        (!['SET_CLOCK_RUNNING','UNDO_PENALTY_ATTEMPT'].includes(pending.type) && !['HOME','AWAY'].includes(pending.side)) || !Number.isSafeInteger(pending.expectedRevision) || pending.expectedRevision < 0)
+        (!['SET_CLOCK_RUNNING','UNDO_PENALTY_ATTEMPT','SET_PERIOD','START_PENALTIES','FINISH_PENALTIES'].includes(pending.type) && !['HOME','AWAY'].includes(pending.side)) || !Number.isSafeInteger(pending.expectedRevision) || pending.expectedRevision < 0)
       throw new Error('INVALID_PENDING');
   }
 } catch { storageReady = false; }
@@ -60,6 +63,10 @@ function controls() {
   const clockReady = storageReady && token && fresh() && !busy && !pending && !!state.clock && typeof state.clock.running === 'boolean' && Number.isSafeInteger(state.clock.elapsedSeconds) && state.clock.elapsedSeconds >= 0;
   el('clockStart').disabled = !clockReady || !playing.includes(state?.period) || state?.clock?.running;
   el('clockPause').disabled = !clockReady || !state?.clock?.running;
+  const baseReady = storageReady && token && fresh() && !busy && !pending;
+  el('period').disabled = !baseReady || !PERIODS.includes(state?.period);
+  el('penStart').disabled = !baseReady || state?.period === 'PEN' || state?.period === 'FT' || !!state?.penalties?.started;
+  el('penFinish').disabled = !baseReady || state?.period !== 'PEN' || !state?.penalties?.started || !!state?.penalties?.finished;
   el('retry').disabled = !storageReady || !token || !matchesFixture() || !fresh() || busy;
   el('pair').disabled = busy;
   el('refresh').disabled = busy;
@@ -87,6 +94,7 @@ async function sync() {
   const periods = {PRE:'赛前','1H':'上半场',HT:'中场','2H':'下半场',ET1:'加时上半场',ET_BREAK:'加时中场',ET2:'加时下半场',PEN:'点球大战',FT:'全场结束'};
   const c = state.clock;
   el('clock').textContent = c && Number.isSafeInteger(c.elapsedSeconds) && c.elapsedSeconds >= 0 && typeof c.running === 'boolean' ? (periods[state.period] || '未知阶段') + ' · ' + Math.floor(c.elapsedSeconds/60) + ':' + String(c.elapsedSeconds%60).padStart(2,'0') + (c.running?' · 运行中':' · 已暂停') : '计时未同步';
+  if (PERIODS.includes(state.period)) el('period').value = state.period;
 }
 async function run(action) {
   if (busy) return;
@@ -145,6 +153,9 @@ el('penUndo').onclick = () => {
   const target = undoTarget(state?.penalties);
   if (target && state.period === 'PEN') queueIntent({type:'UNDO_PENALTY_ATTEMPT',attemptId:target.attemptId});
 };
+el('period').onchange = () => { if (!el('period').disabled && PERIODS.includes(el('period').value) && el('period').value !== state?.period) queueIntent({type:'SET_PERIOD',period:el('period').value}); };
+el('penStart').onclick = () => { if (!el('penStart').disabled) queueIntent({type:'START_PENALTIES'}); };
+el('penFinish').onclick = () => { if (!el('penFinish').disabled) queueIntent({type:'FINISH_PENALTIES'}); };
 el('retry').onclick = () => run(send);
 window.addEventListener('pageshow', () => { lastSync = 0; controls(); });
 window.addEventListener('beforeunload', e => { if(pending){e.preventDefault();e.returnValue='';} });

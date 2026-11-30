@@ -696,3 +696,8 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - `local-server.mjs` 支持 `director`+`programInput`，内部基于 liveState 构建 cue reconciler（post-commit+启动回放），close 时 cancel director。
 - 新增 `commercial/tests/vmix-fullchain-selftest.mjs`（模拟 vMix transport）验证：重启回放「从未 claim」的 journal cue、重复命令不重 cue、断 vMix 不阻塞比分/记账、**已 claim 但未确认的歧义 cue 不自动重试而标记 manualReviewRequired**（claim-before-effect 安全语义）。接入 commercial-director CI。本地全量 22 PASS/0 FAIL。
 - 真机 vMix 摄像机/Replay  takeover 与读回仍归 M2；本增量仅为 B 类集成证据。发布仍 NO-GO。
+
+## 2026-11-30 — P2 手机控制台补齐点球大战/阶段控制
+- `mobile-console.mjs` 原缺「开始/结束点球大战」与阶段切换，手机无法独立发起点球大战（M2 完整比赛链路缺口）。新增中文控件：阶段 select（SET_PERIOD）、开始点球大战（START_PENALTIES）、结束点球大战（FINISH_PENALTIES），沿用既有 pending 幂等/重试原指令/重连 resync/fixture 校验机制；validIntent 与 sessionStorage pending 校验同步扩展。
+- gateway allowlist 已含 SET_PERIOD/START_PENALTIES/FINISH_PENALTIES（engine-lan-selftest 覆盖）。手机 JS 经 new Function 解析校验通过；本地全量 22 PASS。
+- 手机 UI 真实 iPhone Safari 验证归 M2（MANUAL）。发布仍 NO-GO。
