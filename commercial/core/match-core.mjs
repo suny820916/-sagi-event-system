@@ -342,11 +342,19 @@ export function applyCommand(currentState, command) {
   } else if (type === "NEW_MATCH") {
     const home = requiredString(command.home, "home");
     const away = requiredString(command.away, "away");
+    // Keep the same fixtureId: the durable journal/store is keyed by fixture and
+    // must not be rotated by a reset. Only the match data is cleared.
     const fresh = createInitialMatchState({
-      fixtureId: typeof command.newFixtureId === "string" && command.newFixtureId ? command.newFixtureId : `${state.fixtureId}:new:${state.revision + 1}`,
+      fixtureId: state.fixtureId,
       home, away, competition: command.competition ?? state.competition,
     });
+    const keepRevision = current.revision;
+    const keepSequence = current.sequence;
     Object.assign(state, fresh);
+    // The append-only journal requires monotonically increasing revision/sequence;
+    // a reset clears match data but must not rewind the durable counters.
+    state.revision = keepRevision;
+    state.sequence = keepSequence;
   } else if (type === "REPLAY_LAST") {
     const marker = { type: "REPLAY", sequence: state.sequence + 1, createdAt: new Date().toISOString() };
     state.replayMarkers.push(marker);

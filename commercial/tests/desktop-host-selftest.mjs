@@ -85,6 +85,23 @@ try {
   const recovered = await (await fetch(hello2.broadcastUrl + '/state')).json();
   assert.equal(recovered.homeScore, 1);
   assert.equal(recovered.visible, true);
+
+  // Product-UI commands: state / vmix-status / start / end / new-match.
+  host.send('state');
+  const st = await host.next();
+  assert.equal(st.ok, true); assert.equal(st.state.homeScore, 1);
+  host.send('vmix-status');
+  const vs = await host.next();
+  assert.equal(vs.ok, true); assert.equal(typeof vs.vmix.connected, 'boolean');
+  host.send(JSON.stringify({ cmd: 'start-match' }));
+  const sm = await host.next();
+  assert.equal(sm.ok, true, JSON.stringify(sm)); assert.equal(sm.state.period, '1H'); assert.equal(sm.state.clock.running, true);
+  host.send(JSON.stringify({ cmd: 'end-match' }));
+  const em = await host.next();
+  assert.equal(em.ok, true, JSON.stringify(em)); assert.equal(em.state.period, 'FT');
+  host.send(JSON.stringify({ cmd: 'new-match', home: '新主', away: '新客' }));
+  const nm = await host.next();
+  assert.equal(nm.ok, true, JSON.stringify(nm)); assert.equal(nm.state.homeScore, 0); assert.equal(nm.state.home, '新主');
   host.send('close');
   assert.equal(await host.exited, 0);
   host = null;

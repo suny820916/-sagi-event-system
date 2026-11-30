@@ -12,7 +12,7 @@ const oldFixture = s.fixtureId;
 s = cmd(s, 'NEW_MATCH', { home: '新主', away: '新客', fixtureId: oldFixture });
 assert.equal(s.home, '新主'); assert.equal(s.away, '新客');
 assert.equal(s.homeScore, 0); assert.equal(s.eventLog.length, 0);
-assert.notEqual(s.fixtureId, oldFixture);
+assert.equal(s.fixtureId, oldFixture, 'reset keeps fixtureId (journal is fixture-keyed)');
 assert.equal(s.period, 'PRE');
 
 // Penalties: 5 tied rounds then sudden death miss loses.
