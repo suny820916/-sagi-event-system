@@ -734,3 +734,8 @@ A new customer can install SAGI Broadcast on Windows, connect vMix, scan a QR co
 - **soak 证据** `commercial/evidence/soak-30min-2026-11-30.json`：31min 连续 5247 命令（进球/牌/换人/时钟）+ 26 次受控重启，revision/比分/事件数一致性校验 **0 失败 ALL PASS=true**。属 M1 部分自验；4h soak/物理断电/磁盘满仍须真机。
 - 手机功能迭代（be3531d/9c087bf）：NEW_MATCH 清除上一场开新比赛（confirm+gateway allowlist）、点球五轮后 sudden-death 同轮一进一失自动判负（match-lifecycle-selftest）、REPLAY_LAST/REPLAY_RETURN 回放按钮、界面仿 V4.40 深色金绿分区。26 自测全 PASS；engine-lan 保留性测试改 14 轮全进以避开 auto-finish。
 - 手机回放目前仅记录标记+包装；真 vMix 回放切换接线为后续项。发布仍 NO-GO。
+
+## 2026-11-30 — 产品化主界面 第一阶段（84b11de + 界面提交）
+- 底层：desktop-host 新增 `state`/`vmix-status`（只读）/`vmix-add-input`/`new-match`/`start-match`/`end-match`（JSON 行）；NEW_MATCH 改为**保留 fixtureId+单调 revision** 的 journal 安全重置（修复 STORE_UNAVAILABLE/FIXTURE_MISMATCH/STALE_REVISION）。desktop-host-selftest 扩展覆盖。
+- 界面：launch-windows.ps1 重写为深色专业控制台（黑/深灰/白 + SAGI 红点），分区「比赛 / 手机控制 / vMix / 直播状态」+ 可折叠「高级设置/技术信息」。自动识别本机 LAN IP；vMix 自动发现+状态；自动创建 Browser Input 按钮（失败给手动步骤）；IP/端口/URL/引擎/诊断/授权/导出 移入高级设置。保留全部旧能力（启动/恢复/配对/比分牌/导出/授权）。
+- 验证：PS 解析 OK、GUI 启动无 stderr、packaged-host smoke PASS、26 自测全 PASS。二维码与手机/vMix「已连接」实时检测为后续项。发布仍 NO-GO。

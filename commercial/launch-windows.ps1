@@ -10,67 +10,127 @@ trap {
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+
+# ---- palette: professional broadcast-control, low decoration ----
+$C_BG   = [Drawing.Color]::FromArgb(13,17,23)
+$C_PANEL= [Drawing.Color]::FromArgb(22,27,34)
+$C_LINE = [Drawing.Color]::FromArgb(42,52,64)
+$C_TEXT = [Drawing.Color]::FromArgb(230,232,235)
+$C_MUT  = [Drawing.Color]::FromArgb(155,164,177)
+$C_RED  = [Drawing.Color]::FromArgb(226,36,0)
+$C_GREEN= [Drawing.Color]::FromArgb(63,185,80)
+$C_GOLD = [Drawing.Color]::FromArgb(216,181,91)
+
 $form = New-Object Windows.Forms.Form
-$form.Text = 'SAGI BROADCAST 本地控制'
-$form.ClientSize = New-Object Drawing.Size(540, 445)
+$form.Text = 'SAGI BROADCAST'
+$form.ClientSize = New-Object Drawing.Size(780, 620)
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
+$form.BackColor = $C_BG
+$form.ForeColor = $C_TEXT
+$form.Font = New-Object Drawing.Font('Microsoft YaHei', 9)
 
-function Add-Field($caption, $value, $top) {
-    $label = New-Object Windows.Forms.Label
-    $label.Text = $caption
-    $label.SetBounds(15, $top, 145, 24)
-    $form.Controls.Add($label)
-    $field = New-Object Windows.Forms.TextBox
-    $field.Text = $value
-    $field.SetBounds(160, $top, 360, 24)
-    $form.Controls.Add($field)
-    return $field
+function New-Label($text, $x, $y, $w, $h, $color, $size, $bold) {
+    $l = New-Object Windows.Forms.Label
+    $l.Text = $text; $l.SetBounds($x, $y, $w, $h)
+    $l.ForeColor = $color
+    $f = New-Object Drawing.Font('Microsoft YaHei', $size, $(if ($bold) { [Drawing.FontStyle]::Bold } else { [Drawing.FontStyle]::Regular }))
+    $l.Font = $f
+    $form.Controls.Add($l); return $l
 }
-$homeBox = Add-Field '主队（首次启动）' '' 20
-$away = Add-Field '客队（首次启动）' '' 55
-$lan = Add-Field '本机局域网 IP' '127.0.0.1' 90
-$url = Add-Field '手机访问地址' '' 135
-$url.ReadOnly = $true
-$code = Add-Field '一次性配对码' '' 170
-$code.ReadOnly = $true
-$broadcastUrl = Add-Field 'vMix 浏览器输入' '' 204
-$broadcastUrl.ReadOnly = $true
+function New-Panel($x, $y, $w, $h) {
+    $p = New-Object Windows.Forms.Panel
+    $p.SetBounds($x, $y, $w, $h); $p.BackColor = $C_PANEL
+    $p.BorderStyle = 'FixedSingle'
+    $form.Controls.Add($p); return $p
+}
+function New-Button($text, $x, $y, $w, $h, $accent) {
+    $b = New-Object Windows.Forms.Button
+    $b.Text = $text; $b.SetBounds($x, $y, $w, $h)
+    $b.FlatStyle = 'Flat'; $b.BackColor = $C_PANEL; $b.ForeColor = $(if ($accent) { $accent } else { $C_TEXT })
+    $b.FlatAppearance.BorderColor = $C_LINE; $b.FlatAppearance.BorderSize = 1
+    $b.Font = New-Object Drawing.Font('Microsoft YaHei', 9, [Drawing.FontStyle]::Bold)
+    $form.Controls.Add($b); return $b
+}
+function New-Text($x, $y, $w, $h, $value, $readonly) {
+    $t = New-Object Windows.Forms.TextBox
+    $t.SetBounds($x, $y, $w, $h); $t.Text = $value
+    $t.BackColor = $C_BG; $t.ForeColor = $C_TEXT; $t.BorderStyle = 'FixedSingle'
+    if ($readonly) { $t.ReadOnly = $true }
+    $form.Controls.Add($t); return $t
+}
 
-$start = New-Object Windows.Forms.Button
-$start.Text = '启动本地服务'
-$start.SetBounds(160, 248, 160, 32)
-$form.Controls.Add($start)
-$pair = New-Object Windows.Forms.Button
-$pair.Text = '批准手机配对'
-$pair.SetBounds(330, 248, 190, 32)
-$pair.Enabled = $false
-$form.Controls.Add($pair)
-$scoreOn = New-Object Windows.Forms.Button
-$scoreOn.Text = '显示比分牌'
-$scoreOn.SetBounds(160, 290, 160, 30)
-$scoreOn.Enabled = $false
-$form.Controls.Add($scoreOn)
-$scoreOff = New-Object Windows.Forms.Button
-$scoreOff.Text = '隐藏比分牌'
-$scoreOff.SetBounds(330, 290, 190, 30)
-$scoreOff.Enabled = $false
-$form.Controls.Add($scoreOff)
-$export = New-Object Windows.Forms.Button
-$export.Text = '导出比赛数据'
-$export.SetBounds(340, 325, 180, 30)
-$export.Enabled = $false
-$form.Controls.Add($export)
-$license = New-Object Windows.Forms.Button
-$license.Text = '刷新授权状态'
-$license.SetBounds(160, 325, 170, 30)
-$license.Enabled = $false
-$form.Controls.Add($license)
-$status = New-Object Windows.Forms.Label
-$status.SetBounds(15, 362, 510, 60)
-$status.Text = '首次启动填写球队。已有比赛会从本机数据目录恢复。'
-$form.Controls.Add($status)
+# ---- header ----
+$dot = New-Label '●' 16 10 20 24 $C_RED 14 $true
+$null = New-Label 'SAGI BROADCAST' 38 8 220 26 $C_TEXT 14 $true
+$null = New-Label '本地导播控制台 · 离线优先' 262 12 300 22 $C_MUT 9 $false
+$engineStateLabel = New-Label '引擎：未启动' 600 12 164 22 $C_MUT 9 $false
 
+# ---- 1 比赛 ----
+$null = New-Label '比赛' 16 44 100 20 $C_GOLD 10 $true
+$null = New-Label '主队' 16 70 40 20 $C_MUT 9 $false
+$homeBox = New-Text 60 68 150 24 '' $false
+$null = New-Label '客队' 224 70 40 20 $C_MUT 9 $false
+$awayBox = New-Text 268 68 150 24 '' $false
+$matchScore = New-Label '— : —' 440 64 120 30 $C_TEXT 16 $true
+$matchPeriod = New-Label '未开始' 560 70 200 22 $C_MUT 9 $false
+$btnStart = New-Button '启动 / 继续上次比赛' 16 102 180 32 $C_GREEN
+$btnNew = New-Button '创建新比赛' 204 102 120 32 $null
+$btnBegin = New-Button '开始比赛' 332 102 100 32 $null
+$btnEnd = New-Button '结束比赛' 440 102 100 32 $null
+$btnNew.Enabled = $false; $btnBegin.Enabled = $false; $btnEnd.Enabled = $false
+
+# ---- 2 手机控制 ----
+$null = New-Label '手机控制' 16 150 120 20 $C_GOLD 10 $true
+$phoneState = New-Label '未连接' 140 150 120 20 $C_MUT 9 $false
+$btnPair = New-Button '连接手机' 16 176 120 32 $null
+$btnPair.Enabled = $false
+$null = New-Label '配对码' 150 182 60 20 $C_MUT 9 $false
+$codeBox = New-Text 214 178 110 28 '' $true
+$codeBox.Font = New-Object Drawing.Font('Consolas', 14, [Drawing.FontStyle]::Bold)
+$null = New-Label '手机与电脑同一 Wi‑Fi，打开高级信息中的手机地址输入配对码。' 340 182 420 24 $C_MUT 8 $false
+
+# ---- 3 vMix ----
+$null = New-Label 'vMix' 16 224 100 20 $C_GOLD 10 $true
+$vmixState = New-Label '未连接' 140 224 200 20 $C_MUT 9 $false
+$btnVmixAdd = New-Button '自动创建 vMix 输入' 16 250 180 32 $null
+$btnVmixAdd.Enabled = $false
+$btnVmixRefresh = New-Button '刷新' 204 250 80 32 $null
+$null = New-Label '若自动创建失败：vMix → Add Input → Browser，粘贴高级信息中的 Broadcast 地址（1920×1080）。' 300 254 460 28 $C_MUT 8 $false
+
+# ---- 4 直播状态 ----
+$null = New-Label '直播状态' 16 300 120 20 $C_GOLD 10 $true
+$scoreOn = New-Button '显示比分牌' 16 326 120 30 $C_GREEN
+$scoreOff = New-Button '隐藏比分牌' 144 326 120 30 $null
+$scoreOn.Enabled = $false; $scoreOff.Enabled = $false
+$livePhone = New-Label '手机：未连接' 280 330 120 22 $C_MUT 9 $false
+$liveVmix = New-Label 'vMix：—' 400 330 110 22 $C_MUT 9 $false
+$liveEngine = New-Label '引擎：—' 510 330 120 22 $C_MUT 9 $false
+$liveData = New-Label '数据：—' 630 330 130 22 $C_MUT 9 $false
+
+# ---- status line ----
+$status = New-Label '首次使用：填写球队后点「启动 / 继续上次比赛」。已有比赛自动恢复。' 16 368 748 34 $C_MUT 9 $false
+
+# ---- 高级设置 (toggle) ----
+$btnAdv = New-Button '高级设置 / 技术信息' 16 408 180 28 $C_MUT
+$advPanel = New-Object Windows.Forms.Panel
+$advPanel.SetBounds(16, 442, 748, 164); $advPanel.BackColor = $C_PANEL; $advPanel.BorderStyle = 'FixedSingle'; $advPanel.Visible = $false
+$form.Controls.Add($advPanel)
+function Adv-Label($text, $x, $y, $w) { $l = New-Object Windows.Forms.Label; $l.Text = $text; $l.SetBounds($x, $y, $w, 20); $l.ForeColor = $C_MUT; $advPanel.Controls.Add($l); return $l }
+function Adv-Text($x, $y, $w, $value) { $t = New-Object Windows.Forms.TextBox; $t.SetBounds($x, $y, $w, 22); $t.Text = $value; $t.ReadOnly = $true; $t.BackColor = $C_BG; $t.ForeColor = $C_TEXT; $t.BorderStyle = 'FixedSingle'; $advPanel.Controls.Add($t); return $t }
+$null = Adv-Label '本机 LAN IP' 10 10 80
+$lan = Adv-Text 96 8 130 '127.0.0.1'
+$null = Adv-Label '手机地址' 240 10 60
+$url = Adv-Text 306 8 430 ''
+$null = Adv-Label 'Broadcast 地址' 10 40 90
+$broadcastUrl = Adv-Text 106 38 630 ''
+$null = Adv-Label 'vMix API' 10 70 80
+$vmixApi = Adv-Text 96 68 200 'http://127.0.0.1:8088'
+$btnExport = New-Object Windows.Forms.Button; $btnExport.Text = '导出比赛数据'; $btnExport.SetBounds(320, 66, 130, 26); $btnExport.FlatStyle = 'Flat'; $btnExport.BackColor = $C_PANEL; $btnExport.ForeColor = $C_TEXT; $btnExport.FlatAppearance.BorderColor = $C_LINE; $btnExport.Enabled = $false; $advPanel.Controls.Add($btnExport)
+$btnLicense = New-Object Windows.Forms.Button; $btnLicense.Text = '刷新授权状态'; $btnLicense.SetBounds(460, 66, 130, 26); $btnLicense.FlatStyle = 'Flat'; $btnLicense.BackColor = $C_PANEL; $btnLicense.ForeColor = $C_TEXT; $btnLicense.FlatAppearance.BorderColor = $C_LINE; $btnLicense.Enabled = $false; $advPanel.Controls.Add($btnLicense)
+$diagLabel = New-Object Windows.Forms.Label; $diagLabel.SetBounds(10, 100, 726, 52); $diagLabel.ForeColor = $C_MUT; $diagLabel.Text = '诊断：启动后显示引擎/日志/恢复信息。'; $advPanel.Controls.Add($diagLabel)
+
+# ================= protocol =================
 function Read-HostReply {
     $pending = $script:sagiHost.StandardOutput.ReadLineAsync()
     if (!$pending.Wait(8000) -or $null -eq $pending.Result) { throw '本地服务未回应' }
@@ -78,87 +138,97 @@ function Read-HostReply {
     if (!$reply.ok) { throw $reply.error }
     return $reply
 }
-
+function Send-HostLine($line) { $script:sagiHost.StandardInput.WriteLine($line); return Read-HostReply }
 function Stop-SagiHost {
     if ($null -eq $script:sagiHost) { return }
+    try { if (!$script:sagiHost.HasExited) { $script:sagiHost.StandardInput.Close(); if (!$script:sagiHost.WaitForExit(8000)) { $status.Text = '本地服务仍在关闭，请稍后重试。' } } }
+    finally { $script:sagiHost.Dispose(); $script:sagiHost = $null }
+}
+function Get-LanIP {
     try {
-        if (!$script:sagiHost.HasExited) {
-            $script:sagiHost.StandardInput.Close()
-            if (!$script:sagiHost.WaitForExit(8000)) {
-                $status.Text = '本地服务仍在关闭，请稍后重试。'
-            }
-        }
-    } finally {
-        $script:sagiHost.Dispose()
-        $script:sagiHost = $null
-    }
+        $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1 -ExpandProperty IPAddress
+        if ($ip) { return $ip }
+    } catch {}
+    return '127.0.0.1'
+}
+$lan.Text = Get-LanIP
+
+function Set-RunningUI($on) {
+    $btnPair.Enabled = $on; $btnVmixAdd.Enabled = $on; $btnVmixRefresh.Enabled = $on
+    $scoreOn.Enabled = $on; $scoreOff.Enabled = $on; $btnExport.Enabled = $on; $btnLicense.Enabled = $on
+    $btnNew.Enabled = $on; $btnBegin.Enabled = $on; $btnEnd.Enabled = $on
+    $btnStart.Enabled = -not $on
+}
+function Refresh-State {
+    if ($null -eq $script:sagiHost) { return }
+    try {
+        $r = Send-HostLine 'state'
+        $s = $r.state
+        $matchScore.Text = [string]$s.homeScore + ' : ' + [string]$s.awayScore
+        $periods = @{ PRE = '赛前'; '1H' = '上半场'; HT = '中场'; '2H' = '下半场'; ET1 = '加时上'; ET_BREAK = '加时中场'; ET2 = '加时下'; PEN = '点球大战'; FT = '全场结束' }
+        $matchPeriod.Text = $(if ($periods[[string]$s.period]) { $periods[[string]$s.period] } else { [string]$s.period })
+        $liveData.Text = '数据：已保存'
+        $liveEngine.Text = '引擎：正常'
+        $liveEngine.ForeColor = $C_GREEN
+    } catch { $liveEngine.Text = '引擎：异常'; $liveEngine.ForeColor = $C_RED }
+    try {
+        $v = Send-HostLine 'vmix-status'
+        if ($v.vmix.connected) { $vmixState.Text = '已连接 ' + [string]$v.vmix.version; $vmixState.ForeColor = $C_GREEN; $liveVmix.Text = 'vMix：正常'; $liveVmix.ForeColor = $C_GREEN }
+        else { $vmixState.Text = '未连接'; $vmixState.ForeColor = $C_MUT; $liveVmix.Text = 'vMix：异常'; $liveVmix.ForeColor = $C_RED }
+    } catch {}
 }
 
-$start.Add_Click({
-    $start.Enabled = $false
+$btnStart.Add_Click({
+    $btnStart.Enabled = $false
     try {
         $node = (Resolve-Path -LiteralPath $NodePath -ErrorAction Stop).Path
         $info = New-Object Diagnostics.ProcessStartInfo
         $info.FileName = $node
         $info.Arguments = '"' + (Join-Path $PSScriptRoot 'desktop-host.mjs') + '"'
-        $info.UseShellExecute = $false
-        $info.CreateNoWindow = $true
-        $info.RedirectStandardInput = $true
-        $info.RedirectStandardOutput = $true
+        $info.UseShellExecute = $false; $info.CreateNoWindow = $true
+        $info.RedirectStandardInput = $true; $info.RedirectStandardOutput = $true
         $info.EnvironmentVariables['SAGI_DESKTOP_OPTIONS'] = (@{
             dataDir = (Join-Path $env:LOCALAPPDATA 'SAGI Broadcast\Match')
             lanHost = $lan.Text.Trim()
-            meta = @{ fixtureId = [guid]::NewGuid().ToString(); home = $homeBox.Text; away = $away.Text }
+            meta = @{ fixtureId = [guid]::NewGuid().ToString(); home = $homeBox.Text; away = $awayBox.Text }
         } | ConvertTo-Json -Compress -Depth 4)
         $script:sagiHost = [Diagnostics.Process]::Start($info)
         $reply = Read-HostReply
-        $url.Text = $reply.mobileUrl
-        $broadcastUrl.Text = $reply.broadcastUrl
-        $pair.Enabled = $true
-        $scoreOn.Enabled = $true
-        $scoreOff.Enabled = $true
-        $export.Enabled = $true
-        $license.Enabled = $true
+        $url.Text = $reply.mobileUrl; $broadcastUrl.Text = $reply.broadcastUrl
+        Set-RunningUI $true
+        $engineStateLabel.Text = '引擎：运行中'; $engineStateLabel.ForeColor = $C_GREEN
         $status.Text = '服务已启动。手机需连接同一局域网。'
-        Show-License
+        Refresh-State
     } catch {
         Stop-SagiHost
         $status.Text = '启动失败：' + $_.Exception.Message
-        $start.Enabled = $true
+        $btnStart.Enabled = $true
     }
 })
-$pair.Add_Click({
-    $code.Clear()
-    try {
-        $script:sagiHost.StandardInput.WriteLine('pair')
-        $code.Text = (Read-HostReply).code
-        $status.Text = '请在手机页面输入配对码。'
-    } catch {
-        $pair.Enabled = $false
-        $scoreOn.Enabled = $false
-        $scoreOff.Enabled = $false
-        $export.Enabled = $false
-        $license.Enabled = $false
-        Stop-SagiHost
-        $url.Clear()
-        $broadcastUrl.Clear()
-        $start.Enabled = $true
-        $status.Text = '配对失败：' + $_.Exception.Message
-    }
+$btnNew.Add_Click({
+    if (-not $homeBox.Text.Trim() -or -not $awayBox.Text.Trim()) { $status.Text = '请先填写主队/客队名称。'; return }
+    if ([Windows.Forms.MessageBox]::Show('清除当前比赛并开启「' + $homeBox.Text + ' vs ' + $awayBox.Text + '」？不可恢复。', '创建新比赛', 'YesNo', 'Warning') -ne 'Yes') { return }
+    try { $r = Send-HostLine ('{"cmd":"new-match","home":' + (ConvertTo-Json $homeBox.Text.Trim()) + ',"away":' + (ConvertTo-Json $awayBox.Text.Trim()) + '}'); $status.Text = '已创建新比赛。'; Refresh-State }
+    catch { $status.Text = '创建新比赛失败：' + $_.Exception.Message }
 })
+$btnBegin.Add_Click({ try { Send-HostLine '{"cmd":"start-match"}' | Out-Null; $status.Text = '比赛已开始（上半场计时）。'; Refresh-State } catch { $status.Text = '开始比赛失败：' + $_.Exception.Message } })
+$btnEnd.Add_Click({ try { Send-HostLine '{"cmd":"end-match"}' | Out-Null; $status.Text = '比赛已结束。'; Refresh-State } catch { $status.Text = '结束比赛失败：' + $_.Exception.Message } })
+$btnPair.Add_Click({
+    $codeBox.Clear()
+    try { $codeBox.Text = (Send-HostLine 'pair').code; $phoneState.Text = '配对码已生成'; $phoneState.ForeColor = $C_GREEN; $livePhone.Text = '手机：待输入'; $status.Text = '请在手机页面输入配对码。' }
+    catch { Set-RunningUI $false; Stop-SagiHost; $url.Clear(); $broadcastUrl.Clear(); $btnStart.Enabled = $true; $status.Text = '配对失败：' + $_.Exception.Message }
+})
+$btnVmixAdd.Add_Click({ try { $r = Send-HostLine '{"cmd":"vmix-add-input"}'; $status.Text = $(if ($r.ok) { '已请求 vMix 创建 Browser 输入。' } else { '自动创建失败，请按提示手动添加。' }); Refresh-State } catch { $status.Text = '自动创建 vMix 输入失败：' + $_.Exception.Message } })
+$btnVmixRefresh.Add_Click({ Refresh-State })
 function Set-ScoreboardOutput($command) {
-    try {
-        $script:sagiHost.StandardInput.WriteLine($command)
-        [void](Read-HostReply)
-        $status.Text = if ($command -eq 'scoreboard-on') { '比分牌已显示。' } else { '比分牌已隐藏。' }
-    } catch { $status.Text = '比分牌操作失败：' + $_.Exception.Message }
+    try { Send-HostLine $command | Out-Null; $status.Text = $(if ($command -eq 'scoreboard-on') { '比分牌已显示。' } else { '比分牌已隐藏。' }) }
+    catch { $status.Text = '比分牌操作失败：' + $_.Exception.Message }
 }
 $scoreOn.Add_Click({ Set-ScoreboardOutput 'scoreboard-on' })
 $scoreOff.Add_Click({ Set-ScoreboardOutput 'scoreboard-off' })
-$export.Add_Click({
+$btnExport.Add_Click({
     try {
-        $script:sagiHost.StandardInput.WriteLine('export')
-        $reply = Read-HostReply
+        $reply = Send-HostLine 'export'
         $dialog = New-Object Windows.Forms.SaveFileDialog
         $dialog.Filter = 'JSON 比赛数据|*.json'
         $dialog.FileName = 'sagi-match-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json'
@@ -170,14 +240,17 @@ $export.Add_Click({
 })
 function Show-License {
     try {
-        $script:sagiHost.StandardInput.WriteLine('license')
-        $reply = Read-HostReply
+        $reply = Send-HostLine 'license'
         $map = @{ licensed = '已授权'; grace = '离线宽限期'; expired = '授权过期'; unlicensed = '未授权' }
-        $label = $map[[string]$reply.license.status]
-        if (-not $label) { $label = [string]$reply.license.status }
-        $status.Text = '授权状态：' + $label + '（' + [string]$reply.license.reason + '）。授权不影响比赛进行。'
-    } catch { $status.Text = '授权状态读取失败：' + $_.Exception.Message }
+        $label = $map[[string]$reply.license.status]; if (-not $label) { $label = [string]$reply.license.status }
+        $diagLabel.Text = '授权：' + $label + '（' + [string]$reply.license.reason + '）。授权不影响比赛进行。'
+    } catch { $diagLabel.Text = '授权状态读取失败。' }
 }
-$license.Add_Click({ Show-License })
-$form.Add_FormClosed({ Stop-SagiHost })
+$btnLicense.Add_Click({ Show-License })
+$btnAdv.Add_Click({ $advPanel.Visible = -not $advPanel.Visible })
+$timer = New-Object Windows.Forms.Timer
+$timer.Interval = 3000
+$timer.Add_Tick({ Refresh-State })
+$form.Add_Shown({ $timer.Start() })
+$form.Add_FormClosed({ $timer.Stop(); Stop-SagiHost })
 [void]$form.ShowDialog()
