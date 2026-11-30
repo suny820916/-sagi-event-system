@@ -12,7 +12,7 @@ const dir = await mkdtemp(path.join(os.tmpdir(), 'sagi-desktop-host-'));
 
 function startHost() {
   const child = spawn(process.execPath, [hostScript], {
-    env: { ...process.env, SAGI_DESKTOP_OPTIONS: JSON.stringify({ dataDir: dir, lanHost: '127.0.0.1', lanPort: 0, meta: { fixtureId: 'dh-test', home: '主队', away: '客队' } }) },
+    env: { ...process.env, SAGI_DESKTOP_OPTIONS: JSON.stringify({ dataDir: dir, lanHost: '127.0.0.1', lanPort: 0, port: 0, meta: { fixtureId: 'dh-test', home: '主队', away: '客队' } }) },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });

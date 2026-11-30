@@ -91,7 +91,7 @@ export function createLanGateway({
         'content-type': path === '/mobile' ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8',
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
-        'content-security-policy': "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       });
       return res.end(path === '/mobile' ? mobileHtml : mobileJs);
     }

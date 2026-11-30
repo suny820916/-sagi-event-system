@@ -1,43 +1,125 @@
-// Same-origin mobile console, V4.40-style dark UI. No external assets or persistent tokens.
-export const mobileHtml = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SAGI 手机控制</title>
+// SAGI BROADCAST Commercial — professional match remote (V2), mobile-first.
+// UI/interaction layer only; engine/idempotency/pairing/sync/recovery/API unchanged.
+export const mobileHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SAGI 比赛遥控</title>
 <style>
-:root{--bg:#07090c;--panel:#0d1117;--line:#2a3440;--gold:#d8b55b;--green:#65ed38;--red:#ff727d;--ink:#f3f5f7;--mut:#9ba4b1}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;padding:12px 12px 40px}
-h1{font-size:18px;color:var(--gold);letter-spacing:2px;margin:4px 0 2px}
-.sub{color:var(--mut);font-size:12px;margin:0 0 10px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
-.card h2{font-size:12px;color:var(--gold);letter-spacing:2px;margin:0 0 8px}
-.score{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.team{flex:1;text-align:center}.team b{display:block;font-size:15px}.team span{font-size:34px;font-weight:800;color:var(--gold)}
-.mid{color:var(--mut);font-size:20px}
-#clock{color:var(--mut);font-size:13px;text-align:center;margin:6px 0}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-button{flex:1;min-width:calc(50% - 8px);background:#161d26;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 6px;font-size:14px;font-weight:600}
+:root{--bg:#0a0c0e;--panel:#14181c;--line:#242b31;--ink:#f5f7f8;--mut:#8d979f;--red:#e22400;--green:#2ea866;--gold:#d8a531;--blue:#2f7fd6;--purple:#7a5cd6;--orange:#e07a2e;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:hidden;user-select:none;-webkit-user-select:none}
+#app{min-height:100dvh;display:flex;flex-direction:column;padding-top:var(--safe-t);padding-bottom:var(--safe-b)}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:700;touch-action:manipulation}
 button:disabled{opacity:.35}
-button.gold{border-color:#6b5a2e;color:var(--gold)}button.green{border-color:#2d704d;color:#8ce0ae}button.red{border-color:#733239;color:var(--red)}button.blue{border-color:#2b4a6b;color:#8bd2ff}
-input,select{background:#0a0e13;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 8px;font-size:14px;width:100%}
-label{display:block;color:var(--mut);font-size:12px;margin:6px 0 2px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#status{color:var(--green);font-size:13px;min-height:20px;margin:6px 0}
-.penrow{color:var(--mut);font-size:13px;margin:2px 0}
-#penScore{font-size:18px;color:var(--gold);font-weight:700}
-</style>
-<h1>SAGI 手机控制</h1><p class="sub">局域网 · 与电脑共享同一权威比分</p>
-<div class="card"><h2>配对</h2><div class="grid2"><input id="code" inputmode="numeric" maxlength="6" placeholder="一次性配对码" autocomplete="off"><button id="pair" class="gold">配对</button></div><p id="status" role="status">未配对</p></div>
-<div class="card"><h2>比分 / 计时</h2><div class="score"><div class="team"><b id="homeName">—</b><span id="homeScore">0</span></div><div class="mid">:</div><div class="team"><b id="awayName">—</b><span id="awayScore">0</span></div></div><p id="score" style="text-align:center;color:var(--mut);font-size:13px;margin:4px 0">— : —</p><p id="clock">计时未同步</p><div class="row"><button id="clockStart" class="green" disabled>开始计时</button><button id="clockPause" disabled>暂停计时</button></div><div class="row"><button id="home" class="green" disabled>主队进球</button><button id="away" class="green" disabled>客队进球</button></div></div>
-<div class="card"><h2>牌 / 换人</h2><div class="grid2"><div><label>球员号码</label><input id="number" inputmode="numeric" maxlength="3"></div><div><label>换上号码</label><input id="onNumber" inputmode="numeric" maxlength="3"></div></div><div class="row"><button id="homeYellow" class="gold" disabled>主黄牌</button><button id="awayYellow" class="gold" disabled>客黄牌</button><button id="homeRed" class="red" disabled>主红牌</button><button id="awayRed" class="red" disabled>客红牌</button><button id="homeSub" class="blue" disabled>主换人</button><button id="awaySub" class="blue" disabled>客换人</button></div></div>
-<div class="card"><h2>点球大战</h2><div id="penScore">点球未开始</div><p class="penrow" id="penHome">主队：—</p><p class="penrow" id="penAway">客队：—</p><div class="row"><button id="homePenScore" class="green" disabled>主罚进</button><button id="homePenMiss" class="red" disabled>主罚失</button><button id="awayPenScore" class="green" disabled>客罚进</button><button id="awayPenMiss" class="red" disabled>客罚失</button></div><div class="row"><button id="penUndo" disabled>撤销最后一次</button><button id="penStart" class="gold" disabled>开始点球</button><button id="penFinish" class="gold" disabled>结束点球</button></div><p class="penrow" id="penUndoTarget"></p><p class="penrow">五轮后平分进入 sudden death：同轮一方罚失即判负。</p></div>
-<div class="card"><h2>回放</h2><div class="row"><button id="replayLast" class="blue" disabled>回放上一精彩</button><button id="replayReturn" disabled>回主画面</button></div></div>
-<div class="card"><h2>新比赛</h2><div class="grid2"><div><label>新主队</label><input id="newHome" placeholder="主队名"></div><div><label>新客队</label><input id="newAway" placeholder="客队名"></div></div><div class="row"><button id="newMatch" class="red" disabled>清除上一场并开新比赛</button></div><p class="penrow">将清空当前比分/事件/点球，不可恢复。</p></div>
-<div class="card"><h2>阶段 / 同步</h2><label>阶段</label><select id="period" disabled><option value="PRE">赛前</option><option value="1H">上半场</option><option value="HT">中场</option><option value="2H">下半场</option><option value="ET1">加时上</option><option value="ET_BREAK">加时中场</option><option value="ET2">加时下</option><option value="FT">全场结束</option></select><div class="row"><button id="refresh">同步比分</button><button id="retry" class="gold" disabled>重试原指令</button></div></div>
-<script src="/mobile.js" defer></script></html>`;
+button:active:not(:disabled){filter:brightness(1.25)}
+input,select{font:inherit;color:var(--ink);background:#0d1114;border:1px solid var(--line);border-radius:10px;min-height:48px;padding:0 12px;width:100%}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut);flex-wrap:wrap}
+.bar .brand{color:var(--ink);font-weight:800;letter-spacing:1px;white-space:nowrap}
+.bar .dot{color:var(--red)}
+.bar .st{white-space:nowrap}
+.bar .ok{color:var(--green)} .bar .bad{color:var(--red)}
+.wrap{flex:1;display:flex;flex-direction:column;gap:10px;padding:10px 12px;max-width:560px;width:100%;margin:0 auto}
+.scoreboard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.teams{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.teams .tn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.teams .tn:last-child{text-align:right}
+.sc{font-size:52px;font-weight:800;letter-spacing:2px;line-height:1.1;font-variant-numeric:tabular-nums}
+.sc .colon{color:var(--mut);font-size:36px;margin:0 8px}
+.clockline{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:2px}
+#clockBig{font-size:26px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+#periodLabel{font-size:13px;color:var(--mut)}
+#clockToggle{min-height:40px;padding:0 16px;border-radius:999px;font-size:14px}
+.goals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.goals button{min-height:72px;font-size:19px;border-radius:16px}
+#goalHome{background:var(--blue);border-color:var(--blue)}
+#goalAway{background:var(--orange);border-color:var(--orange)}
+.events{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.events button{min-height:56px;font-size:15px;border-radius:14px}
+#btnYellow{background:var(--gold);border-color:var(--gold);color:#1a1400}
+#btnRed{background:var(--red);border-color:var(--red)}
+#btnSub{background:var(--blue);border-color:var(--blue)}
+#btnReplay{background:var(--purple);border-color:var(--purple)}
+.subrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#btnReturn{min-height:44px;font-size:14px;color:var(--mut)}
+#btnMore{min-height:44px;font-size:14px;color:var(--mut)}
+.pen{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.pen .ps{ text-align:center;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
+.pen .round{text-align:center;color:var(--mut);font-size:13px}
+.pen .sd{display:none;text-align:center;color:var(--red);font-weight:800;font-size:14px}
+.pen .hist{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.pen .hist .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pen .hist b{color:var(--ink);min-width:44px}
+.pen .hist i{font-style:normal;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;background:#0d1114;border:1px solid var(--line)}
+.pen .hist i.hit{background:var(--green);border-color:var(--green);color:#04140b}
+.pen .hist i.miss{background:var(--red);border-color:var(--red);color:#fff}
+.pen .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pen .grid button{min-height:60px;font-size:16px}
+#penHomeScore,#penAwayScore{background:var(--green);border-color:var(--green)}
+#penHomeMiss,#penAwayMiss{background:var(--red);border-color:var(--red)}
+.pen .ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hidden{display:none!important}
+.sheet,.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.modal{align-items:center}
+.sheet .box,.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:85dvh;overflow-y:auto;padding:16px 16px calc(16px + var(--safe-b))}
+.modal .box{border-radius:16px;margin:0 16px;max-height:80dvh}
+.box h3{margin:0 0 12px;font-size:16px}
+.box .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box .row{display:flex;gap:8px;margin-top:10px}
+.box .row button{flex:1}
+.box label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px}
+.box .danger{background:var(--red);border-color:var(--red)}
+.box .ghost{color:var(--mut)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button.on{border-color:var(--red);color:var(--red)}
+#status{font-size:12px;color:var(--green);text-align:center;min-height:16px;padding:0 12px 6px}
+.paircard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.paircard h2{margin:0;font-size:18px}
+.paircard p{margin:0;color:var(--mut);font-size:13px}
+@media (orientation:landscape) and (max-height:500px){ .sc{font-size:36px} .goals button{min-height:56px} .events button{min-height:44px} }
+</style></head><body><div id="app">
+<div class="bar"><span class="brand"><span class="dot">●</span> SAGI</span><span class="st" id="sbPeriod">—</span><span class="st" id="sbPhone">手机:—</span><span class="st" id="sbEngine">引擎:—</span><span class="st" id="sbVmix">vMix:—</span></div>
+<div class="wrap">
+  <div class="paircard" id="pairCard"><h2>连接比赛</h2><p>与电脑同一 Wi‑Fi，输入电脑上的一次性配对码。</p><input id="code" inputmode="numeric" maxlength="6" placeholder="6 位配对码" autocomplete="off"><button id="pair">配对连接</button></div>
+  <div id="mainMode" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+    <div class="scoreboard">
+      <div class="teams"><span class="tn" id="homeName">—</span><span class="tn" id="awayName">—</span></div>
+      <div class="sc"><span id="homeScore">0</span><span class="colon">:</span><span id="awayScore">0</span></div>
+      <div class="clockline"><span id="clockBig">0:00</span><span id="periodLabel">—</span><button id="clockToggle">开始</button></div>
+    </div>
+    <div class="goals"><button id="goalHome">主队进球</button><button id="goalAway">客队进球</button></div>
+    <div class="events"><button id="btnYellow">黄牌</button><button id="btnRed">红牌</button><button id="btnSub">换人</button><button id="btnReplay">精彩回放</button></div>
+    <div class="subrow"><button id="btnReturn">返回主画面</button><button id="btnMore">更多 / 设置</button></div>
+  </div>
+  <div id="penMode" class="pen hidden">
+    <div class="ps"><span id="penHomeScore">0</span> : <span id="penAwayScore">0</span></div>
+    <div class="round" id="penRound">第 1 轮</div>
+    <div class="sd" id="penSD">SUDDEN DEATH · 罚失即判负</div>
+    <div class="hist"><div class="row"><b>主队</b><span id="penHomeHist"></span></div><div class="row"><b>客队</b><span id="penAwayHist"></span></div></div>
+    <div class="grid"><button id="penHomeScoreBtn">主罚进</button><button id="penHomeMiss">主罚失</button><button id="penAwayScoreBtn">客罚进</button><button id="penAwayMiss">客罚失</button></div>
+    <div class="ctl"><button id="penUndo">撤销最后一次</button><button id="penEnd">结束点球</button></div>
+  </div>
+</div>
+<div id="status"></div>
+</div>
+<div class="modal hidden" id="cardModal"><div class="box"><h3 id="cardTitle">黄牌</h3><div class="seg"><button id="cardTeamHome">主队</button><button id="cardTeamAway">客队</button></div><label>球员号码</label><input id="cardNumber" inputmode="numeric" maxlength="3" placeholder="号码"><div class="row"><button id="cardCancel" class="ghost">取消</button><button id="cardConfirm">确认</button></div></div></div>
+<div class="modal hidden" id="subModal"><div class="box"><h3>换人</h3><div class="seg"><button id="subTeamHome">主队</button><button id="subTeamAway">客队</button></div><label>下场球员号码</label><input id="subOff" inputmode="numeric" maxlength="3"><label>上场球员号码</label><input id="subOn" inputmode="numeric" maxlength="3"><div class="row"><button id="subCancel" class="ghost">取消</button><button id="subConfirm">确认</button></div></div></div>
+<div class="sheet hidden" id="setSheet"><div class="box"><h3>更多 / 设置</h3>
+  <div class="row"><button id="setRefresh">同步比分</button><button id="setRetry">重试原指令</button></div>
+  <label>阶段</label><select id="setPeriod"><option value="PRE">赛前</option><option value="1H">上半场</option><option value="HT">中场</option><option value="2H">下半场</option><option value="ET1">加时上</option><option value="ET_BREAK">加时中场</option><option value="ET2">加时下</option><option value="FT">全场结束</option></select>
+  <label>新主队</label><input id="setNewHome" placeholder="主队名"><label>新客队</label><input id="setNewAway" placeholder="客队名">
+  <div class="row"><button id="setNewMatch" class="danger">创建新比赛</button><button id="setEndMatch" class="danger">结束比赛</button></div>
+  <div class="row"><button id="setRePair" class="ghost">重新配对</button><button id="setClose" class="ghost">关闭</button></div>
+  <p style="color:var(--mut);font-size:12px" id="setDiag">vMix 状态请在电脑端查看。危险操作需二次确认。</p>
+</div></div>
+<script src="/mobile.js" defer></script></body></html>`;
 export const mobileJs = `'use strict';
 const el = id => document.getElementById(id);
 let token = '', state = null, pending = null, busy = false, storageReady = true;
-const eventButtons = ['home','away','homeYellow','awayYellow','homeRed','awayRed','homeSub','awaySub'];
-const penButtons = ['homePenScore','homePenMiss','awayPenScore','awayPenMiss'];
+let cardSide = 'HOME', cardType = 'YELLOW', subSide = 'HOME';
 const playing = ['1H','2H','ET1','ET2'];
 const PERIODS = ['PRE','1H','HT','2H','ET1','ET_BREAK','ET2','FT'];
+const PN = {PRE:'赛前','1H':'上半场',HT:'中场','2H':'下半场',ET1:'加时上',ET_BREAK:'加时中场',ET2:'加时下',PEN:'点球大战',FT:'全场结束'};
 function validNumber(v){ return typeof v==='string' && /^[0-9]{1,3}$/.test(v); }
 function validPen(p){ return p && typeof p.started==='boolean' && typeof p.finished==='boolean' && Number.isSafeInteger(p.home)&&p.home>=0 && Number.isSafeInteger(p.away)&&p.away>=0; }
 function validAttemptId(id){ return typeof id==='string' && id.length>0 && id.length<=512; }
@@ -47,83 +129,103 @@ function undoTarget(p){
   if(!['HOME','AWAY'].every(s=>p.history.filter(a=>a.side===s&&a.outcome==='SCORED').length===p[s==='HOME'?'home':'away'])) return null;
   return p.history[p.history.length-1];
 }
-function renderPenaltyHistory(p){
-  const valid = validPen(p)&&p.started&&Array.isArray(p.history)&&p.history.every(a=>a&&['HOME','AWAY'].includes(a.side)&&['SCORED','MISSED'].includes(a.outcome))&&['HOME','AWAY'].every(s=>p.history.filter(a=>a.side===s&&a.outcome==='SCORED').length===p[s==='HOME'?'home':'away']);
-  for(const [id,side,label] of [['penHome','HOME','主队'],['penAway','AWAY','客队']]){
-    const marks = valid? p.history.filter(a=>a.side===side).map((a,i)=>(i+1)+':'+(a.outcome==='SCORED'?'●':'○')).join(' ') : '';
-    el(id).textContent = label+'：'+(marks||(valid?'尚未罚球':'—'));
-  }
-}
 function validIntent(c){
   if(c.type==='UNDO_PENALTY_ATTEMPT') return validAttemptId(c.attemptId)&&!('side' in c);
-  if(c.type==='PENALTY_ATTEMPT') return ['SCORED','MISSED'].includes(c.outcome);
+  if(c.type==='PENALTY_ATTEMPT') return ['SCORED','MISSED'].includes(c.outcome)&&['HOME','AWAY'].includes(c.side);
   if(c.type==='SET_CLOCK_RUNNING') return typeof c.running==='boolean'&&!('elapsedSeconds' in c)&&!('side' in c);
   if(c.type==='SET_PERIOD') return PERIODS.includes(c.period)&&!('side' in c);
   if(c.type==='START_PENALTIES'||c.type==='FINISH_PENALTIES'||c.type==='REPLAY_LAST'||c.type==='REPLAY_RETURN') return !('side' in c);
   if(c.type==='NEW_MATCH') return typeof c.home==='string'&&c.home.trim()&&typeof c.away==='string'&&c.away.trim();
-  if(c.type==='GOAL') return true;
-  if(c.type==='YELLOW'||c.type==='RED') return validNumber(c.player?.number);
-  if(c.type==='SUB') return validNumber(c.off?.number)&&validNumber(c.on?.number)&&Number(c.off.number)!==Number(c.on.number);
+  if(c.type==='GOAL') return ['HOME','AWAY'].includes(c.side);
+  if(c.type==='YELLOW'||c.type==='RED') return validNumber(c.player?.number)&&['HOME','AWAY'].includes(c.side);
+  if(c.type==='SUB') return validNumber(c.off?.number)&&validNumber(c.on?.number)&&Number(c.off.number)!==Number(c.on.number)&&['HOME','AWAY'].includes(c.side);
   return false;
 }
-const pendingKey='sagi.mobile.pending.v1';
+const pendingKey='sagi.mobile.pending.v2';
 try{ const raw=sessionStorage.getItem(pendingKey);
   if(raw){ pending=JSON.parse(raw);
-    if(!pending||typeof pending.fixtureId!=='string'||!pending.fixtureId||!/^[a-f0-9]{32}$/.test(pending.commandId)||!validIntent(pending)||(!['SET_CLOCK_RUNNING','UNDO_PENALTY_ATTEMPT','SET_PERIOD','START_PENALTIES','FINISH_PENALTIES','REPLAY_LAST','REPLAY_RETURN','NEW_MATCH'].includes(pending.type)&&!['HOME','AWAY'].includes(pending.side))||!Number.isSafeInteger(pending.expectedRevision)||pending.expectedRevision<0) throw new Error('INVALID_PENDING');
+    if(!pending||typeof pending.fixtureId!=='string'||!pending.fixtureId||!/^[a-f0-9]{32}$/.test(pending.commandId)||!validIntent(pending)||!Number.isSafeInteger(pending.expectedRevision)||pending.expectedRevision<0) throw new Error('INVALID_PENDING');
   }
 }catch{ storageReady=false; }
 function clearPending(){ sessionStorage.removeItem(pendingKey); pending=null; }
 function matchesFixture(){ return !!state&&!!pending&&state.fixtureId===pending.fixtureId; }
 let lastSync=0;
 function fresh(){ const age=Date.now()-lastSync; return !!state&&age>=0&&age<=5000; }
-function controls(){
-  const base = storageReady&&token&&fresh()&&!busy&&!pending;
-  for(const id of eventButtons) el(id).disabled=!base;
-  for(const id of penButtons) el(id).disabled=!base||state?.period!=='PEN'||!validPen(state?.penalties)||!state.penalties.started||state.penalties.finished;
-  const target=undoTarget(state?.penalties);
-  el('penUndo').disabled=!base||state?.period!=='PEN'||!target;
-  el('penUndoTarget').textContent=fresh()&&state?.period==='PEN'&&target?'最后一次：'+(target.side==='HOME'?'主队':'客队')+' '+(target.outcome==='SCORED'?'罚进':'罚失'):'';
-  const clockReady=base&&!!state.clock&&typeof state.clock.running==='boolean'&&Number.isSafeInteger(state.clock.elapsedSeconds)&&state.clock.elapsedSeconds>=0;
-  el('clockStart').disabled=!clockReady||!playing.includes(state?.period)||state?.clock?.running;
-  el('clockPause').disabled=!clockReady||!state?.clock?.running;
-  el('period').disabled=!base||!PERIODS.includes(state?.period);
-  el('penStart').disabled=!base||state?.period==='PEN'||state?.period==='FT'||!!state?.penalties?.started;
-  el('penFinish').disabled=!base||state?.period!=='PEN'||!state?.penalties?.started||!!state?.penalties?.finished;
-  el('replayLast').disabled=!base;
-  el('replayReturn').disabled=!base;
-  el('newMatch').disabled=!storageReady||!token||!fresh()||busy||!!pending;
-  el('retry').disabled=!storageReady||!token||!matchesFixture()||!fresh()||busy;
-  el('pair').disabled=busy; el('refresh').disabled=busy;
-}
 async function api(route,body){
   const r=await fetch('/api/v1/lan/'+route,{method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
   const data=await r.json();
   if(!r.ok) throw Object.assign(new Error(data.error||'HTTP_ERROR'),{status:r.status});
   return data;
 }
+function penValid(p){
+  return validPen(p)&&p.started&&Array.isArray(p.history)&&
+    p.history.every(a=>a&&['HOME','AWAY'].includes(a.side)&&['SCORED','MISSED'].includes(a.outcome))&&
+    ['HOME','AWAY'].every(s=>p.history.filter(a=>a.side===s&&a.outcome==='SCORED').length===p[s==='HOME'?'home':'away']);
+}
+function hist(p,side){
+  if(!penValid(p)) return '';
+  return p.history.filter(a=>a.side===side).map(a=>'<i class="'+(a.outcome==='SCORED'?'hit':'miss')+'">'+(a.outcome==='SCORED'?'✓':'×')+'</i>').join('');
+}
 async function sync(){
   state=null;
   const data=await api('state'); state=data.state;
   if(!Number.isSafeInteger(state?.revision)||state.revision<0||!Number.isSafeInteger(state.homeScore)||state.homeScore<0||!Number.isSafeInteger(state.awayScore)||state.awayScore<0||typeof state.fixtureId!=='string'||!state.fixtureId){ state=null; throw new Error('INVALID_STATE'); }
   lastSync=Date.now();
-  const p=state.penalties;
-  el('penScore').textContent=validPen(p)&&p.started?'点球 '+p.home+' : '+p.away+(p.finished?' · 已结束'+(p.winner?'（'+(p.winner==='HOME'?state.home:state.away)+' 胜）':''):''):'点球未开始';
-  renderPenaltyHistory(p);
   el('homeName').textContent=state.home; el('awayName').textContent=state.away;
-  el('homeScore').textContent=state.homeScore; el('awayScore').textContent=state.awayScore;
-  el('score').textContent=state.homeScore+' : '+state.awayScore;
-  const periods={PRE:'赛前','1H':'上半场',HT:'中场','2H':'下半场',ET1:'加时上',ET_BREAK:'加时中场',ET2:'加时下',PEN:'点球大战',FT:'全场结束'};
-  const c=state.clock;
-  el('clock').textContent=c&&Number.isSafeInteger(c.elapsedSeconds)&&c.elapsedSeconds>=0&&typeof c.running==='boolean'?(periods[state.period]||'未知')+' · '+Math.floor(c.elapsedSeconds/60)+':'+String(c.elapsedSeconds%60).padStart(2,'0')+(c.running?' · 运行':' · 暂停'):'计时未同步';
-  if(PERIODS.includes(state.period)) el('period').value=state.period;
+  el('homeScore').textContent=String(state.homeScore); el('awayScore').textContent=String(state.awayScore);
+  const c=state.clock||{};
+  el('clockBig').textContent=Math.floor((c.elapsedSeconds||0)/60)+':'+String((c.elapsedSeconds||0)%60).padStart(2,'0');
+  el('periodLabel').textContent=PN[state.period]||state.period;
+  el('sbPeriod').textContent=PN[state.period]||state.period;
+  const pen=state.period==='PEN';
+  el('mainMode').classList.toggle('hidden',pen);
+  el('penMode').classList.toggle('hidden',!pen);
+  el('pairCard').classList.toggle('hidden',!!token);
+  if(pen){
+    const p=state.penalties||{};
+    el('penHomeScore').textContent=String(p.home||0); el('penAwayScore').textContent=String(p.away||0);
+    const th=(p.history||[]).filter(a=>a.side==='HOME').length, ta=(p.history||[]).filter(a=>a.side==='AWAY').length;
+    const round=Math.max(th,ta)+ (th===ta?1:0);
+    el('penRound').textContent='第 '+Math.max(1,Math.min(th,ta)+ (th===ta?1:0))+' 轮 · 已罚 '+th+'/'+ta;
+    el('penSD').style.display=(th>=5&&ta>=5&&th===ta&&(p.home||0)===(p.away||0)&&!p.finished)?'block':'none';
+    el('penHomeHist').innerHTML=hist(p,'HOME'); el('penAwayHist').innerHTML=hist(p,'AWAY');
+  }
+  if(PERIODS.includes(state.period)) el('setPeriod').value=state.period;
+  controls();
+}
+function controls(){
+  const base=storageReady&&token&&fresh()&&!busy&&!pending;
+  const pen=state?.period==='PEN';
+  el('goalHome').disabled=!base||pen; el('goalAway').disabled=!base||pen;
+  el('btnYellow').disabled=!base||pen; el('btnRed').disabled=!base||pen; el('btnSub').disabled=!base||pen;
+  el('btnReplay').disabled=!base; el('btnReturn').disabled=!base;
+  const clockReady=base&&!!state.clock&&typeof state.clock.running==='boolean';
+  el('clockToggle').disabled=!clockReady||(!playing.includes(state?.period)&&!state?.clock?.running);
+  el('clockToggle').textContent=state?.clock?.running?'暂停':'开始';
+  const p=state?.penalties;
+  const penReady=base&&pen&&validPen(p)&&p.started&&!p.finished;
+  for(const id of ['penHomeScoreBtn','penHomeMiss','penAwayScoreBtn','penAwayMiss']) el(id).disabled=!penReady;
+  el('penUndo').disabled=!penReady||!undoTarget(p);
+  el('penEnd').disabled=!penReady;
+  el('setRetry').disabled=!storageReady||!token||!matchesFixture()||!fresh()||busy;
+  el('setRefresh').disabled=busy;
+  el('setNewMatch').disabled=!storageReady||!token||!fresh()||busy||!!pending;
+  el('setEndMatch').disabled=!base;
+  el('setPeriod').disabled=!base;
+  el('sbPhone').textContent='手机:'+(token?(fresh()?'已连接':'过旧'):'未连接');
+  el('sbPhone').className='st '+(token&&fresh()?'ok':'bad');
+  el('sbEngine').textContent='引擎:'+(fresh()?'正常':'—');
+  el('sbEngine').className='st '+(fresh()?'ok':'bad');
+  el('sbVmix').textContent='vMix:—';
 }
 async function run(action){ if(busy)return; busy=true; controls();
   try{ await action(); }
-  catch(e){ state=null; if(e.status===401)token=''; el('homeScore').textContent='0'; el('awayScore').textContent='0'; el('score').textContent='— : —'; el('clock').textContent='计时未同步'; el('penScore').textContent='点球未同步'; renderPenaltyHistory(null); el('status').textContent=pending?'结果待确认：请重试原指令，不要重复操作':'连接或授权失败，请同步或重新配对'; }
+  catch(e){ state=null; if(e.status===401)token='';
+    el('status').textContent=pending?'结果待确认：请在设置里重试原指令':'连接或授权失败，请同步或重新配对';
+    el('sbEngine').textContent='引擎:异常'; el('sbEngine').className='st bad';
+    controls(); }
   finally{ busy=false; controls(); }
 }
-el('pair').onclick=()=>run(async()=>{ token='';state=null; token=(await api('redeem',{code:el('code').value})).token; el('code').value=''; await sync(); el('status').textContent=pending?(matchesFixture()?'请重试原指令':'比赛不一致，请联系导播'):'已连接'; });
-el('refresh').onclick=()=>run(async()=>{ await sync(); el('status').textContent=pending?'仍有待确认指令':'已同步'; });
 async function send(){
   if(!storageReady||!matchesFixture()||!fresh()) throw new Error('FIXTURE_MISMATCH');
   try{ await api('command',pending); }
@@ -134,33 +236,53 @@ function queueIntent(intent){
   if(!storageReady||!token||!fresh()||pending||busy||!validIntent(intent))return;
   const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
   pending={commandId:Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),expectedRevision:state.revision,fixtureId:state.fixtureId,...intent};
-  try{sessionStorage.setItem(pendingKey,JSON.stringify(pending));}catch{storageReady=false;el('status').textContent='无法保存指令，已禁止赛事操作';controls();return;}
+  try{sessionStorage.setItem(pendingKey,JSON.stringify(pending));}catch{storageReady=false;el('status').textContent='无法保存指令，已禁止操作';controls();return;}
   run(send);
 }
-function eventCommand(side,type='GOAL'){
-  if(!storageReady||!token||!fresh()||pending||busy)return;
-  const number=el('number').value.trim(),on=el('onNumber').value.trim();
-  const details=type==='SUB'?{off:{number},on:{number:on}}:type==='GOAL'?{}:{player:{number}};
-  if(!validIntent({type,...details})){el('status').textContent='请输入有效且不同的球员号码';return;}
-  queueIntent({type,side,...details});
-}
-el('home').onclick=()=>eventCommand('HOME');
-el('away').onclick=()=>eventCommand('AWAY');
-for(const [suf,type] of [['Yellow','YELLOW'],['Red','RED'],['Sub','SUB']]){ el('home'+suf).onclick=()=>eventCommand('HOME',type); el('away'+suf).onclick=()=>eventCommand('AWAY',type); }
-el('clockStart').onclick=()=>{ if(!el('clockStart').disabled)queueIntent({type:'SET_CLOCK_RUNNING',running:true}); };
-el('clockPause').onclick=()=>{ if(!el('clockPause').disabled)queueIntent({type:'SET_CLOCK_RUNNING',running:false}); };
-for(const [id,side,outcome] of [['homePenScore','HOME','SCORED'],['homePenMiss','HOME','MISSED'],['awayPenScore','AWAY','SCORED'],['awayPenMiss','AWAY','MISSED']]){ el(id).onclick=()=>{ if(!el(id).disabled)queueIntent({type:'PENALTY_ATTEMPT',side,outcome}); }; }
-el('penUndo').onclick=()=>{ if(el('penUndo').disabled||!fresh())return; const t=undoTarget(state?.penalties); if(t&&state.period==='PEN')queueIntent({type:'UNDO_PENALTY_ATTEMPT',attemptId:t.attemptId}); };
-el('penStart').onclick=()=>{ if(!el('penStart').disabled)queueIntent({type:'START_PENALTIES'}); };
-el('penFinish').onclick=()=>{ if(!el('penFinish').disabled)queueIntent({type:'FINISH_PENALTIES'}); };
-el('period').onchange=()=>{ if(!el('period').disabled&&PERIODS.includes(el('period').value)&&el('period').value!==state?.period)queueIntent({type:'SET_PERIOD',period:el('period').value}); };
-el('replayLast').onclick=()=>{ if(!el('replayLast').disabled)queueIntent({type:'REPLAY_LAST'}); };
-el('replayReturn').onclick=()=>{ if(!el('replayReturn').disabled)queueIntent({type:'REPLAY_RETURN'}); };
-el('newMatch').onclick=()=>{ if(el('newMatch').disabled)return; const h=el('newHome').value.trim(),a=el('newAway').value.trim(); if(!h||!a){el('status').textContent='请填写新主/客队名';return;} if(!confirm('清除上一场比赛并开启「'+h+' vs '+a+'」？不可恢复。'))return; queueIntent({type:'NEW_MATCH',home:h,away:a}); };
-el('retry').onclick=()=>run(send);
+function show(id,on){ el(id).classList.toggle('hidden',!on); }
+// pairing
+el('pair').onclick=()=>run(async()=>{ token='';state=null; token=(await api('redeem',{code:el('code').value})).token; el('code').value=''; await sync(); el('status').textContent='已连接'; });
+// goals
+el('goalHome').onclick=()=>queueIntent({type:'GOAL',side:'HOME'});
+el('goalAway').onclick=()=>queueIntent({type:'GOAL',side:'AWAY'});
+// clock
+el('clockToggle').onclick=()=>{ if(!el('clockToggle').disabled)queueIntent({type:'SET_CLOCK_RUNNING',running:!state.clock.running}); };
+// card modal
+function openCard(type){ cardType=type; cardSide='HOME'; el('cardTitle').textContent=type==='YELLOW'?'黄牌':'红牌'; el('cardNumber').value=''; el('cardTeamHome').classList.add('on'); el('cardTeamAway').classList.remove('on'); show('cardModal',true); }
+el('btnYellow').onclick=()=>{ if(!el('btnYellow').disabled)openCard('YELLOW'); };
+el('btnRed').onclick=()=>{ if(!el('btnRed').disabled)openCard('RED'); };
+el('cardTeamHome').onclick=()=>{ cardSide='HOME'; el('cardTeamHome').classList.add('on'); el('cardTeamAway').classList.remove('on'); };
+el('cardTeamAway').onclick=()=>{ cardSide='AWAY'; el('cardTeamAway').classList.add('on'); el('cardTeamHome').classList.remove('on'); };
+el('cardCancel').onclick=()=>show('cardModal',false);
+el('cardConfirm').onclick=()=>{ const n=el('cardNumber').value.trim(); if(!validNumber(n)){el('status').textContent='请输入有效球员号码';return;} show('cardModal',false); queueIntent({type:cardType,side:cardSide,player:{number:n}}); };
+// sub modal
+el('btnSub').onclick=()=>{ if(!el('btnSub').disabled){ subSide='HOME'; el('subOff').value=''; el('subOn').value=''; el('subTeamHome').classList.add('on'); el('subTeamAway').classList.remove('on'); show('subModal',true); } };
+el('subTeamHome').onclick=()=>{ subSide='HOME'; el('subTeamHome').classList.add('on'); el('subTeamAway').classList.remove('on'); };
+el('subTeamAway').onclick=()=>{ subSide='AWAY'; el('subTeamAway').classList.add('on'); el('subTeamHome').classList.remove('on'); };
+el('subCancel').onclick=()=>show('subModal',false);
+el('subConfirm').onclick=()=>{ const off=el('subOff').value.trim(),on=el('subOn').value.trim(); if(!validNumber(off)||!validNumber(on)||off===on){el('status').textContent='请输入不同且有效的号码';return;} show('subModal',false); queueIntent({type:'SUB',side:subSide,off:{number:off},on:{number:on}}); };
+// replay
+el('btnReplay').onclick=()=>{ if(!el('btnReplay').disabled)queueIntent({type:'REPLAY_LAST'}); };
+el('btnReturn').onclick=()=>{ if(!el('btnReturn').disabled)queueIntent({type:'REPLAY_RETURN'}); };
+// penalties
+el('penHomeScoreBtn').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'HOME',outcome:'SCORED'});
+el('penHomeMiss').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'HOME',outcome:'MISSED'});
+el('penAwayScoreBtn').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'AWAY',outcome:'SCORED'});
+el('penAwayMiss').onclick=()=>queueIntent({type:'PENALTY_ATTEMPT',side:'AWAY',outcome:'MISSED'});
+el('penUndo').onclick=()=>{ const t=undoTarget(state?.penalties); if(t&&!el('penUndo').disabled)queueIntent({type:'UNDO_PENALTY_ATTEMPT',attemptId:t.attemptId}); };
+el('penEnd').onclick=()=>{ if(!el('penEnd').disabled&&confirm('结束点球大战并锁定结果？'))queueIntent({type:'FINISH_PENALTIES'}); };
+// settings
+el('btnMore').onclick=()=>show('setSheet',true);
+el('setClose').onclick=()=>show('setSheet',false);
+el('setRefresh').onclick=()=>run(async()=>{ await sync(); el('status').textContent='已同步'; });
+el('setRetry').onclick=()=>run(send);
+el('setPeriod').onchange=()=>{ if(!el('setPeriod').disabled&&el('setPeriod').value!==state?.period)queueIntent({type:'SET_PERIOD',period:el('setPeriod').value}); };
+el('setNewMatch').onclick=()=>{ const h=el('setNewHome').value.trim(),a=el('setNewAway').value.trim(); if(!h||!a){el('status').textContent='请填写新主/客队';return;} if(!confirm('清除当前比赛并开启「'+h+' vs '+a+'」？不可恢复。'))return; show('setSheet',false); queueIntent({type:'NEW_MATCH',home:h,away:a}); };
+el('setEndMatch').onclick=()=>{ if(!el('setEndMatch').disabled&&confirm('结束本场比赛？'))queueIntent({type:'SET_PERIOD',period:'FT'}); };
+el('setRePair').onclick=()=>{ show('setSheet',false); token=''; state=null; show('pairCard',true); controls(); };
 window.addEventListener('pageshow',()=>{lastSync=0;controls();});
 window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue='';}});
-if(!storageReady)el('status').textContent='无法恢复本地指令，已禁止赛事操作';
-else if(pending)el('status').textContent='存在待确认指令，请重新配对';
+if(!storageReady)el('status').textContent='无法恢复本地指令，已禁止操作';
+else if(pending)el('status').textContent='存在待确认指令，请在设置重试';
 controls();
-window.setInterval(()=>{ if(!token||busy)return; run(async()=>{ await sync(); el('status').textContent=pending?(matchesFixture()?'结果待确认，请重试原指令':'比赛不一致，请联系导播'):'已连接 · 自动同步'; }); },2000);`;
+window.setInterval(()=>{ if(!token||busy)return; run(async()=>{ await sync(); el('status').textContent=pending?'结果待确认，请重试原指令':''; }); },2000);`;

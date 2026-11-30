@@ -9,7 +9,7 @@ const dir = await mkdtemp(path.join(os.tmpdir(), 'sagi-lan-engine-'));
 let engine, runtime, base, token;
 let now = 0;
 async function start() {
-  runtime = await startCommercialRuntime({ dataDir: dir, clockNow: () => now, checkpointIntervalMs: 0, meta: { fixtureId: 'lan-test', home: '主队', away: '客队' } });
+  runtime = await startCommercialRuntime({ dataDir: dir, port: 0, lanPort: 0, clockNow: () => now, checkpointIntervalMs: 0, meta: { fixtureId: 'lan-test', home: '主队', away: '客队' } });
   engine = runtime.engine;
   const output = await fetch(runtime.broadcastUrl);
   assert.equal(output.status, 200);
@@ -41,7 +41,7 @@ try {
   });
   try {
     await assert.rejects(startCommercialRuntime({
-      dataDir: dir, lanPort: occupied.address().port,
+      dataDir: dir, port: 0, lanPort: occupied.address().port,
       meta: { fixtureId: 'lan-test', home: '主队', away: '客队' },
     }), { code: 'EADDRINUSE' });
   } finally {

@@ -35,7 +35,7 @@ function ps(script, args) {
 }
 async function runHost(expectDuplicate) {
   const child = spawn(process.execPath, [path.join(install, 'current', 'desktop-host.mjs')], {
-    env: { ...process.env, SAGI_DESKTOP_OPTIONS: JSON.stringify({ dataDir: data, lanHost: '127.0.0.1', meta: { fixtureId: 'up-smoke', home: 'H', away: 'A' } }) },
+    env: { ...process.env, SAGI_DESKTOP_OPTIONS: JSON.stringify({ dataDir: data, lanHost: '127.0.0.1', lanPort: 0, port: 0, meta: { fixtureId: 'up-smoke', home: 'H', away: 'A' } }) },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
