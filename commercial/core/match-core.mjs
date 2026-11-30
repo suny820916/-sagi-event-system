@@ -33,6 +33,12 @@ function normalizeColor(value, fallback) {
   const s = String(value ?? "").trim();
   return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
 }
+function normalizeCrest(value) {
+  const s = String(value ?? "").trim();
+  if (!s) return "";
+  if (s.length > 200000) return "";
+  return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : "";
+}
 function normalizeMeta(meta = {}) {
   return {
     fixtureId: requiredString(meta.fixtureId, "fixtureId"),
@@ -41,6 +47,8 @@ function normalizeMeta(meta = {}) {
     away: requiredString(meta.away, "away"),
     homeColor: normalizeColor(meta.homeColor, "#1263c9"),
     awayColor: normalizeColor(meta.awayColor, "#aa421c"),
+    homeCrest: normalizeCrest(meta.homeCrest),
+    awayCrest: normalizeCrest(meta.awayCrest),
   };
 }
 
@@ -54,6 +62,8 @@ export function createInitialMatchState(meta) {
     away: m.away,
     homeColor: m.homeColor,
     awayColor: m.awayColor,
+    homeCrest: m.homeCrest,
+    awayCrest: m.awayCrest,
     revision: 0,
     sequence: 0,
     period: "PRE",
@@ -132,6 +142,8 @@ export function hydrateMatchState(raw) {
   next.activeCamera = raw.activeCamera === "SECOND" ? "SECOND" : "MAIN";
   next.homeColor = normalizeColor(raw.homeColor, "#1263c9");
   next.awayColor = normalizeColor(raw.awayColor, "#aa421c");
+  next.homeCrest = normalizeCrest(raw.homeCrest);
+  next.awayCrest = normalizeCrest(raw.awayCrest);
   return next;
 }
 
