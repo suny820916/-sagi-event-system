@@ -15,14 +15,16 @@ const caches = {
     if (!stores.has(name)) stores.set(name, new Map());
     const entries = stores.get(name);
     return {
-      async addAll(requests) { for (const req of requests) entries.set(req.url, makeResponse('cached:' + req.url)); },
-      async match(req) { return entries.get(req.url); },
-      async put(req, response) { if (cacheWriteFails) throw Error('quota exceeded'); entries.set(req.url, response); }
+      async addAll(requests) { if (installFails) throw Error('precache failed'); for (const req of requests) entries.set(req.url, makeResponse('cached:' + req.url)); },
+      async match(req) { return entries.get(typeof req === 'string' ? req : req.url); },
+      async put(req, response) { if (cacheWriteFails) throw Error('quota exceeded'); entries.set(typeof req === 'string' ? req : req.url, response); }
     };
   },
   async keys() { return [...stores.keys()]; },
   async delete(name) { return stores.delete(name); }
 };
+let installFails = false;
+let networkStatus = 200;
 let fetches = 0;
 let networkDown = false;
 let cacheWriteFails = false;
@@ -38,7 +40,7 @@ const context = {
   caches, URL,
   Request: class { constructor(url) {this.url = url;} },
   Response: class { constructor(body, opts) {this.body=body; this.status=opts.status;} },
-  fetch: async () => {fetches++; if(networkDown)throw Error('offline'); return makeResponse('network');}
+  fetch: async () => {fetches++; if(networkDown)throw Error('offline'); return makeResponse('network', networkStatus);}
 };
 vm.runInNewContext(code, context, {filename: 'sw.js'});
 const runEvent = async (name, props={}) => {
@@ -48,6 +50,13 @@ const runEvent = async (name, props={}) => {
 };
 (async () => {
   assert.ok(listeners.install && listeners.activate && listeners.fetch);
+  stores.set('sagi-training-previous', new Map());
+  installFails = true;
+  await assert.rejects(runEvent('install'), /precache failed/);
+  assert.equal(skipped, false);
+  assert.ok(stores.has('sagi-training-previous'));
+  stores.delete('sagi-training-previous');
+  installFails = false;
   await runEvent('install');
   assert.equal(skipped, true, 'new worker must activate immediately');
   assert.equal(stores.size, 1);
@@ -98,5 +107,14 @@ const runEvent = async (name, props={}) => {
   assert.equal(quotaFallback.body, 'network');
   cacheWriteFails = false;
 
+  const query = {request:{method:'GET',mode:'navigate',url:origin+'iq.html?day=2'}};
+  await runEvent('fetch', query);
+  networkDown = true;
+  assert.equal((await runEvent('fetch', query)).body, 'network');
+  networkDown = false;
+  networkStatus = 503;
+  assert.equal((await runEvent('fetch', query)).body, 'network');
+  networkStatus = 404;
+  assert.equal((await runEvent('fetch', query)).status, 404);
   console.log('PASS: SW immediate activation, network-first navigation, offline fallback, cache recovery and exclusions');
 })().catch(e=>{console.error(e);process.exitCode=1;});
