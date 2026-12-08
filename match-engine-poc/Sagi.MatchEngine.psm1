@@ -122,46 +122,46 @@ function Publish-SagiMatchday {
     [Parameter(Mandatory=$true)]$State
   )
 
+  # APEX LIVE contract:
+  # - Bridge is SSOT.
+  # - Every NEW match event uses current remote revision + 1.
+  # - Every event gets a new commandId.
+  # - HTTP 409 is a conflict: do not force or blind-retry; re-read Bridge and abort.
+  $remote=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
+  if($null -eq $remote){ throw 'APEX matchday state is empty.' }
+
+  $currentRevision=0
+  try { $currentRevision=[long]$remote.revision } catch {}
+
   $desired=Copy-SagiJsonObject $State
-  for($attempt=1;$attempt -le 4;$attempt++){
-    $latest=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
-    if($null -eq $latest){ throw 'Latest APEX matchday state is empty.' }
-    $latestRevision=Get-SagiRevision $latest
+  Set-SagiProperty -Object $desired -Name 'revision' -Value ($currentRevision+1)
+  Set-SagiProperty -Object $desired -Name 'commandId' -Value ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()+'_'+[Guid]::NewGuid().ToString('N').Substring(0,5))
+  Set-SagiProperty -Object $desired -Name 'fixtureKey' -Value ([string]$remote.fixtureKey)
+  Set-SagiProperty -Object $desired -Name 'allowFixtureTakeover' -Value $false
+  Set-SagiProperty -Object $desired -Name 'updatedAt' -Value ([DateTime]::UtcNow.ToString('o'))
 
-    if($null -ne $latestRevision){
-      Set-SagiProperty -Object $desired -Name 'revision' -Value $latestRevision
+  try{
+    $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $desired -TimeoutMs 5000
+    $ack=$r.Content | ConvertFrom-Json
+    if($ack.PSObject.Properties['ok'] -and -not $ack.ok){ throw ('APEX rejected matchday update: '+$r.Content) }
+    return [pscustomobject]@{
+      ok=$true
+      revision=($currentRevision+1)
+      commandId=[string]$desired.commandId
+      response=$ack
     }
-    Set-SagiProperty -Object $desired -Name 'commandId' -Value ('me_'+[Guid]::NewGuid().ToString('N'))
-    Set-SagiProperty -Object $desired -Name 'updatedAt' -Value ([DateTime]::UtcNow.ToString('o'))
-
-    try{
-      $r=Invoke-SagiJsonHttpRetry -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $desired -TimeoutMs 5000 -Attempts 2
-      return ($r.Content | ConvertFrom-Json)
-    }catch{
-      if(-not (Test-SagiStaleRevisionError $_)){ throw }
-
-      $probe=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
-      $probeRevision=Get-SagiRevision $probe
-      if($null -ne $latestRevision -and $null -ne $probeRevision -and $probeRevision -ne $latestRevision){
-        Start-Sleep -Milliseconds 40
-        continue
-      }
-
-      if($null -ne $latestRevision){
-        Set-SagiProperty -Object $desired -Name 'revision' -Value ($latestRevision+1)
-        Set-SagiProperty -Object $desired -Name 'commandId' -Value ('me_'+[Guid]::NewGuid().ToString('N'))
-        Set-SagiProperty -Object $desired -Name 'updatedAt' -Value ([DateTime]::UtcNow.ToString('o'))
-        try{
-          $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $desired -TimeoutMs 1800
-          return ($r.Content | ConvertFrom-Json)
-        }catch{
-          if(-not (Test-SagiStaleRevisionError $_)){ throw }
-        }
-      }
-      Start-Sleep -Milliseconds 40
+  }catch{
+    $msg=''
+    try{$msg+=' '+[string]$_.ErrorDetails.Message}catch{}
+    try{$msg+=' '+[string]$_.Exception.Message}catch{}
+    if($msg -match '409|STALE_MATCHDAY_REVISION'){
+      $truth=$null
+      try{$truth=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl}catch{}
+      $rev=if($truth){[string]$truth.revision}else{'unknown'}
+      throw ('APEX revision conflict (409). Bridge remains authority. Current Bridge revision='+$rev+'. No force retry was attempted.')
     }
+    throw
   }
-  throw 'APEX revision handshake failed after retries.'
 }
 
 function Get-SagiClockText {
