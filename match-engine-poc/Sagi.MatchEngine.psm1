@@ -152,13 +152,13 @@ function Set-SagiGoalFact {
   )
 
   $next=Copy-SagiJsonObject $State
-  $home=0; $away=0
-  try { $home=[int]$next.homeScore } catch {}
-  try { $away=[int]$next.awayScore } catch {}
-  if ($Side -eq 'HOME') { $home++ } else { $away++ }
+  $homeScoreValue=0; $awayScoreValue=0
+  try { $homeScoreValue=[int]$next.homeScore } catch {}
+  try { $awayScoreValue=[int]$next.awayScore } catch {}
+  if ($Side -eq 'HOME') { $homeScoreValue++ } else { $awayScoreValue++ }
 
-  Set-SagiProperty -Object $next -Name 'homeScore' -Value $home
-  Set-SagiProperty -Object $next -Name 'awayScore' -Value $away
+  Set-SagiProperty -Object $next -Name 'homeScore' -Value $homeScoreValue
+  Set-SagiProperty -Object $next -Name 'awayScore' -Value $awayScoreValue
   Set-SagiProperty -Object $next -Name 'scoreboardVisible' -Value $true
   Set-SagiProperty -Object $next -Name 'overlayVisible' -Value $true
   Set-SagiProperty -Object $next -Name 'event' -Value $null
