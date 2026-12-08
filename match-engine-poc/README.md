@@ -100,3 +100,18 @@ These must remain separate in MATCH ENGINE / SAGI UTC. Do not re-couple them int
 V10 is therefore frozen as the **one-touch goal replay baseline**, not as a player-card macro.
 
 Next work item: build and validate the independent GOAL PLAYER CARD command using the existing SAGI player-card asset/flow.
+
+
+## CORRECTION — ONE-TOUCH GOAL REPLAY CHAIN
+
+The previously frozen V10 flow was incomplete because it played the latest replay event without first creating a new replay event.
+
+Correct operator macro:
+
+**CREATE REPLAY EVENT -> SCORE +1 -> PLAY THAT NEW REPLAY -> AUTO RETURN TO MAIN**
+
+Implementation principle:
+- Reuse current RC2 replay-generation settings where available.
+- vMix native event creation should use ReplayMarkInOut / ReplayMarkInOutLive with the existing configured replay window.
+- Only after the new event exists should ReplayPlayLastEventToOutput run.
+- V10 remains a useful partial baseline for score + playback + return, but is NOT the final one-touch goal replay baseline.
