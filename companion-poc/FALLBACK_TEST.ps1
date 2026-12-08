@@ -12,9 +12,17 @@ if (-not (Test-Path $configPath)) {
 }
 $cfg = Get-SagiCompanionConfig -Path $configPath
 
+function Get-VmixActiveInput {
+  param([Parameter(Mandatory=$true)]$Config)
+  $seconds = [Math]::Max(1, [Math]::Ceiling(([int]$Config.timeoutMs) / 1000.0))
+  $r = Invoke-WebRequest -UseBasicParsing -Uri ([string]$Config.vmixApiUrl) -Method GET -TimeoutSec $seconds
+  [xml]$xml = $r.Content
+  return [int]$xml.vmix.active
+}
+
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " SAGI COMPANION FALLBACK TEST" -ForegroundColor Cyan
+Write-Host " SAGI COMPANION FALLBACK TEST V2" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ("MODE: " + $Mode.ToUpperInvariant()) -ForegroundColor Yellow
 Write-Host ""
@@ -35,22 +43,30 @@ if (-not $health.vmixDirectReachable) {
 }
 
 $tests = @(
-  'SAGI.CAM.1',
-  'SAGI.CAM.2',
-  'SAGI.CAM.3',
-  'SAGI.REPLAY.RETURN'
+  [pscustomobject]@{ command='SAGI.CAM.1'; expected=1 },
+  [pscustomobject]@{ command='SAGI.CAM.2'; expected=2 },
+  [pscustomobject]@{ command='SAGI.CAM.3'; expected=3 },
+  [pscustomobject]@{ command='SAGI.REPLAY.RETURN'; expected=1 }
 )
 
-foreach ($cmd in $tests) {
-  Write-Host ("Testing " + $cmd + " ...") -ForegroundColor White
-  $r = Invoke-SagiCommand -Config $cfg -Command $cmd
-  $expected = if ($Mode -eq 'companion') {'companion'} else {'vmix-direct-fallback'}
-  if (-not $r.ok -or $r.route -ne $expected) {
+foreach ($t in $tests) {
+  Write-Host ("Testing " + $t.command + " ...") -ForegroundColor White
+  $r = Invoke-SagiCommand -Config $cfg -Command $t.command
+  $expectedRoute = if ($Mode -eq 'companion') {'companion'} else {'vmix-direct-fallback'}
+
+  if (-not $r.ok -or $r.route -ne $expectedRoute) {
     $r | ConvertTo-Json -Depth 5
-    throw ("Unexpected route for " + $cmd + ". Expected " + $expected)
+    throw ("Unexpected route for " + $t.command + ". Expected " + $expectedRoute)
   }
-  Write-Host (("PASS  route={0}  latency={1}ms" -f $r.route,$r.latencyMs)) -ForegroundColor Green
+
+  Start-Sleep -Milliseconds 350
+  $active = Get-VmixActiveInput -Config $cfg
+  if ($active -ne [int]$t.expected) {
+    throw ("vMix Program verification failed for " + $t.command + ". Expected active Input " + $t.expected + ", actual " + $active)
+  }
+
+  Write-Host (("PASS  route={0}  active={1}  latency={2}ms" -f $r.route,$active,$r.latencyMs)) -ForegroundColor Green
 }
 
 Write-Host ""
-Write-Host "ALL FALLBACK ROUTE TESTS PASS" -ForegroundColor Green
+Write-Host "ALL VERIFIED TESTS PASS" -ForegroundColor Green
