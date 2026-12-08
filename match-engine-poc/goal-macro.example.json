@@ -1,27 +1,7 @@
 {
   "schema": "SAGI_GOAL_MACRO_V1",
   "bridgeCandidates": [
-    "http://127.0.0.1:8100",
-    "http://127.0.0.1:8101",
-    "http://127.0.0.1:8102",
-    "http://127.0.0.1:8103",
-    "http://127.0.0.1:8104",
-    "http://127.0.0.1:8105",
-    "http://127.0.0.1:8106",
-    "http://127.0.0.1:8107",
-    "http://127.0.0.1:8108",
-    "http://127.0.0.1:8109",
-    "http://127.0.0.1:8110",
-    "http://127.0.0.1:8111",
-    "http://127.0.0.1:8112",
-    "http://127.0.0.1:8113",
-    "http://127.0.0.1:8114",
-    "http://127.0.0.1:8115",
-    "http://127.0.0.1:8116",
-    "http://127.0.0.1:8117",
-    "http://127.0.0.1:8118",
-    "http://127.0.0.1:8119",
-    "http://127.0.0.1:8120"
+    "http://127.0.0.1:28190"
   ],
   "companionConfigPath": "../companion-poc/config.json",
   "timings": {
@@ -39,5 +19,7 @@
     "factFirst": true,
     "requireExistingMatchdayState": true,
     "lockTimeoutMs": 100
-  }
+  },
+  "apexBaseUrl": "http://127.0.0.1:28190",
+  "apexMode": "RC2_APEX"
 }
