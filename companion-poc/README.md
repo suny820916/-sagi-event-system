@@ -123,4 +123,6 @@ SAGI Companion POC
 - 2026-12-08：Companion v5.1.4 + StudioCoast vMix module v5.0.6
 - vMix connection: 127.0.0.1 / TCP 8099
 - CAM1 / PGM 1 实机 Test：PASS（用户确认主输出成功切到 Input 1）
-- 当前状态：仅 CAM1 已实机通过；CAM2/CAM3、Replay、Overlay、fallback 尚待验收。
+- CAM2 / PGM 2 实机 Test：PASS（用户确认主输出成功切到 Input 2）
+- CAM3 / PGM 3 实机 Test：PASS（用户确认主输出成功切到 Input 3）
+- 当前状态：CAM1/CAM2/CAM3 已实机通过；Replay、Overlay、fallback 尚待验收。
