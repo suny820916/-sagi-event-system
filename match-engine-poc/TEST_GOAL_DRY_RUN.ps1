@@ -1,7 +1,3 @@
-param(
-  [ValidateSet('HOME','AWAY')][string]$Side='HOME'
-)
-
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $MyInvocation.MyCommand.Path
 Import-Module (Join-Path $root 'Sagi.MatchEngine.psm1') -Force
@@ -14,5 +10,5 @@ if (-not (Test-Path $companionCfgPath)) { Copy-Item (Join-Path $root '..\compani
 
 $g=Get-SagiGoalConfig -Path $goalCfgPath
 $c=Get-SagiCompanionConfig -Path $companionCfgPath
-$r=Invoke-SagiGoalMacro -GoalConfig $g -CompanionConfig $c -Side $Side -PlayerName '测试球员' -PlayerNumber '9' -DryRun
-$r | ConvertTo-Json -Depth 20
+
+Invoke-SagiSemanticCommand -Command 'SAGI.GOAL.REPLAY.HOME' -GoalConfig $g -CompanionConfig $c -DryRun | ConvertTo-Json -Depth 30
