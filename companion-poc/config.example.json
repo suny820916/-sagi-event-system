@@ -1,0 +1,88 @@
+{
+  "schema": "SAGI_COMPANION_POC_V1",
+  "companionBaseUrl": "http://127.0.0.1:8000",
+  "vmixApiUrl": "http://127.0.0.1:8088/api/",
+  "timeoutMs": 1500,
+  "fallbackToVmix": true,
+  "commands": {
+    "SAGI.CAM.1": {
+      "label": "主机位",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 1
+      },
+      "fallback": {
+        "function": "CutDirect",
+        "input": "1"
+      }
+    },
+    "SAGI.CAM.2": {
+      "label": "2号机位",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 2
+      },
+      "fallback": {
+        "function": "CutDirect",
+        "input": "2"
+      }
+    },
+    "SAGI.CAM.3": {
+      "label": "3号机位",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 3
+      },
+      "fallback": {
+        "function": "CutDirect",
+        "input": "3"
+      }
+    },
+    "SAGI.REPLAY.PLAY": {
+      "label": "最近回放",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 4
+      },
+      "fallback": {
+        "function": "ReplayPlayLastEventToOutput"
+      }
+    },
+    "SAGI.REPLAY.RETURN": {
+      "label": "回主画面",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 5
+      },
+      "fallback": {
+        "function": "CutDirect",
+        "input": "1"
+      }
+    },
+    "SAGI.OVERLAY.TEST.ON": {
+      "label": "图文开",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 6
+      },
+      "fallback": null
+    },
+    "SAGI.OVERLAY.TEST.OFF": {
+      "label": "图文关",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 7
+      },
+      "fallback": {
+        "function": "OverlayInput1Out"
+      }
+    }
+  }
+}

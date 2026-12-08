@@ -1,0 +1,34 @@
+name: SAGI Companion POC V1
+
+on:
+  push:
+    branches:
+      - feature/sagi-companion-poc-v1
+  workflow_dispatch:
+
+jobs:
+  self-test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell syntax and dry-run self-test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'companion-poc/Sagi.Companion.psm1',
+            'companion-poc/TEST_SAGI_COMPANION.ps1',
+            'companion-poc/SELF_TEST.ps1',
+            'companion-poc/FALLBACK_TEST.ps1'
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | Format-List | Out-String | Write-Error
+              throw "PowerShell parse failed: $file"
+            }
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File companion-poc/SELF_TEST.ps1
