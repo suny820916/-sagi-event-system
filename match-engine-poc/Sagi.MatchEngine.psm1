@@ -246,13 +246,16 @@ function New-SagiGoalEvent {
 
   if ([string]::IsNullOrWhiteSpace($PlayerName)) { $PlayerName=$team }
 
+  $fixtureKey=''
+  try { $fixtureKey=[string]$State.fixtureKey } catch {}
+
   return [pscustomobject][ordered]@{
     type='GOAL'
     side=$Side
     team=$team
     at=Get-SagiClockText -State $State
-    eventId=('goal|'+[string]$State.fixtureKey+'|'+$Side+'|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
-    fixtureKey=[string]$State.fixtureKey
+    eventId=('goal|'+$fixtureKey+'|'+$Side+'|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+    fixtureKey=$fixtureKey
     sequence=$null
     displayOnly=[bool]$DisplayOnly
     player=[pscustomobject][ordered]@{
