@@ -1,0 +1,43 @@
+{
+  "schema": "SAGI_GOAL_MACRO_V1",
+  "bridgeCandidates": [
+    "http://127.0.0.1:8100",
+    "http://127.0.0.1:8101",
+    "http://127.0.0.1:8102",
+    "http://127.0.0.1:8103",
+    "http://127.0.0.1:8104",
+    "http://127.0.0.1:8105",
+    "http://127.0.0.1:8106",
+    "http://127.0.0.1:8107",
+    "http://127.0.0.1:8108",
+    "http://127.0.0.1:8109",
+    "http://127.0.0.1:8110",
+    "http://127.0.0.1:8111",
+    "http://127.0.0.1:8112",
+    "http://127.0.0.1:8113",
+    "http://127.0.0.1:8114",
+    "http://127.0.0.1:8115",
+    "http://127.0.0.1:8116",
+    "http://127.0.0.1:8117",
+    "http://127.0.0.1:8118",
+    "http://127.0.0.1:8119",
+    "http://127.0.0.1:8120"
+  ],
+  "companionConfigPath": "../companion-poc/config.json",
+  "timings": {
+    "scoreToGoalCardMs": 520,
+    "goalToReplayMs": 1450,
+    "replayHoldMs": 3500,
+    "eventHoldMs": 5400
+  },
+  "commands": {
+    "graphicsOn": "SAGI.GRAPHICS.ON",
+    "replay": "SAGI.REPLAY.PLAY",
+    "return": "SAGI.REPLAY.RETURN"
+  },
+  "safety": {
+    "factFirst": true,
+    "requireExistingMatchdayState": true,
+    "lockTimeoutMs": 100
+  }
+}
