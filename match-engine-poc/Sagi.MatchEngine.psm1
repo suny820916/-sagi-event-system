@@ -40,7 +40,7 @@ function Invoke-SagiJsonHttp {
     [Parameter(Mandatory=$true)][string]$Uri,
     [ValidateSet('GET','POST')][string]$Method='GET',
     $Body=$null,
-    [int]$TimeoutMs=1800
+    [int]$TimeoutMs=5000
   )
   $seconds=[Math]::Max(1,[Math]::Ceiling($TimeoutMs/1000.0))
   if ($Method -eq 'POST') {
@@ -48,6 +48,26 @@ function Invoke-SagiJsonHttp {
     return Invoke-WebRequest -UseBasicParsing -Method POST -Uri $Uri -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec $seconds
   }
   return Invoke-WebRequest -UseBasicParsing -Method GET -Uri $Uri -TimeoutSec $seconds
+}
+
+function Invoke-SagiJsonHttpRetry {
+  param(
+    [Parameter(Mandatory=$true)][string]$Uri,
+    [ValidateSet('GET','POST')][string]$Method='GET',
+    $Body=$null,
+    [int]$TimeoutMs=5000,
+    [int]$Attempts=4
+  )
+  $last=$null
+  for($i=1;$i -le $Attempts;$i++){
+    try{
+      return Invoke-SagiJsonHttp -Uri $Uri -Method $Method -Body $Body -TimeoutMs $TimeoutMs
+    }catch{
+      $last=$_
+      if($i -lt $Attempts){Start-Sleep -Milliseconds (150*$i)}
+    }
+  }
+  throw $last
 }
 
 function Resolve-SagiBridge {
@@ -58,7 +78,7 @@ function Resolve-SagiBridge {
     $base=([string]$candidate).TrimEnd('/')
     if ([string]::IsNullOrWhiteSpace($base)) { continue }
     try {
-      $r=Invoke-SagiJsonHttp -Uri ($base+'/health?goalProbe='+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) -Method GET -TimeoutMs 700
+      $r=Invoke-SagiJsonHttpRetry -Uri ($base+'/api/matchday?goalProbe='+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) -Method GET -TimeoutMs 5000 -Attempts 4
       $h=$r.Content | ConvertFrom-Json
       if ($h.ok) { return $base }
     } catch {}
@@ -70,7 +90,7 @@ function Get-SagiMatchday {
   [CmdletBinding()]
   param([Parameter(Mandatory=$true)][string]$BridgeBaseUrl)
 
-  $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method GET -TimeoutMs 1500
+  $r=Invoke-SagiJsonHttpRetry -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method GET -TimeoutMs 5000 -Attempts 4
   $raw=[string]$r.Content
   if ([string]::IsNullOrWhiteSpace($raw) -or $raw.Trim() -eq 'null') {
     return $null
@@ -115,7 +135,7 @@ function Publish-SagiMatchday {
     Set-SagiProperty -Object $desired -Name 'updatedAt' -Value ([DateTime]::UtcNow.ToString('o'))
 
     try{
-      $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $desired -TimeoutMs 1800
+      $r=Invoke-SagiJsonHttpRetry -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $desired -TimeoutMs 5000 -Attempts 2
       return ($r.Content | ConvertFrom-Json)
     }catch{
       if(-not (Test-SagiStaleRevisionError $_)){ throw }
