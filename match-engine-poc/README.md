@@ -141,3 +141,52 @@ Safety:
 - GOAL player card remains a separate operator action
 
 V12 physical-test package implements this order with an 8-second window.
+
+
+## PHYSICAL PASS — SAGI GOAL REPLAY V13 — 2026-12-08
+
+**STATUS: FULL END-TO-END PHYSICAL PASS**
+
+Validated on the live Windows/vMix/Companion/APEX setup.
+
+Verified physical sequence:
+1. Create a new Instant Replay event from the previous 8 seconds
+   - ReplayStartRecording
+   - ReplayLive
+   - ReplayMarkInOutLive(Value=8)
+2. Commit HOME score +1 in APEX
+3. Submit normal GOAL event in the same score update
+   - displayOnly=false
+   - no player-card requirement
+4. Existing SAGI GOAL animation is allowed to complete
+5. Clear GOAL event without rolling back the score
+6. Play the just-generated Replay A event
+7. Stop Replay A
+8. Auto return to main camera through Companion
+9. Undo test successfully restores the pre-test score
+
+Observed test:
+- baseline: 8:12
+- live test: 9:12
+- final test state: 9:12
+- undo: restored to 8:12
+
+### Frozen operator behavior
+
+**ONE-TOUCH GOAL REPLAY**
+CREATE REPLAY EVENT -> SCORE +1 -> GOAL ANIMATION -> PLAY JUST-CREATED REPLAY -> AUTO RETURN MAIN
+
+**GOAL PLAYER CARD remains a separate operator action**
+Choose HOME/AWAY + player -> show GOAL player card only.
+
+Do not re-couple the player-card action into the one-touch replay macro.
+
+### Baseline decision
+
+V13 is now the verified physical baseline for the HOME one-touch goal replay chain.
+Do not modify its validated sequence casually. Future work should be incremental:
+- wire the validated chain into MATCH ENGINE / SAGI UTC
+- add AWAY goal replay using the same contract
+- add duplicate-press/idempotency protection
+- preserve Companion/vMix fallback behavior
+- keep player-card flow independent
