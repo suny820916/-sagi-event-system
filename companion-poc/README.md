@@ -130,3 +130,9 @@ SAGI Companion POC
 - Overlay 1 / 比分牌图文开：PASS（可持续显示）
 - Overlay 1 / 图文关：PASS（可正常关闭）
 - 当前状态：CAM1/CAM2/CAM3 + Replay + Return + Overlay 开/关已实机通过；仅 fallback 尚待验收。
+
+
+- 2026-12-08 正常链路批量测试：PASS
+  - Companion HTTP API：OK
+  - vMix Web API 8088：OK
+  - 主机位 / 2号机位 / 3号机位 / 回主画面：全部 route=companion PASS
