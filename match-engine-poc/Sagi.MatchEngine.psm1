@@ -120,7 +120,10 @@ function Resolve-SagiBridge {
     try {
       $r=Invoke-SagiJsonHttpRetry -Uri ($base+'/api/matchday?goalProbe='+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) -Method GET -TimeoutMs 5000 -Attempts 4
       $h=$r.Content | ConvertFrom-Json
-      if ($h.ok) { return $base }
+      $looksLikeApex=$false
+      try { if($h.ok -eq $true){$looksLikeApex=$true} } catch {}
+      try { if($h.PSObject.Properties['commandId'] -or $h.PSObject.Properties['fixtureKey'] -or $h.PSObject.Properties['homeScore']){$looksLikeApex=$true} } catch {}
+      if ($looksLikeApex) { return $base }
     } catch {}
   }
   throw 'SAGI Bridge not found on 127.0.0.1:8100-8120. Start the stable BROADCAST Bridge first.'
