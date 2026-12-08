@@ -1,9 +1,3 @@
-param(
-  [string]$PlayerName='测试球员',
-  [string]$PlayerNumber='9',
-  [string]$PlayerPhoto=''
-)
-
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $MyInvocation.MyCommand.Path
 Import-Module (Join-Path $root 'Sagi.MatchEngine.psm1') -Force
@@ -18,11 +12,11 @@ $g=Get-SagiGoalConfig -Path $goalCfgPath
 $c=Get-SagiCompanionConfig -Path $companionCfgPath
 
 Write-Host ''
-Write-Host 'SAGI GOAL MACRO V1 - HOME' -ForegroundColor Cyan
-Write-Host 'This will increment the real match score by 1.' -ForegroundColor Yellow
+Write-Host 'SAGI MATCH ENGINE · V13 · HOME GOAL REPLAY' -ForegroundColor Cyan
+Write-Host 'Verified chain: generate replay -> score +1 + GOAL animation -> play -> return' -ForegroundColor Yellow
 $confirm=Read-Host 'Type GOAL to continue'
 if ($confirm -ne 'GOAL') { throw 'Cancelled' }
 
-$r=Invoke-SagiGoalMacro -GoalConfig $g -CompanionConfig $c -Side HOME -PlayerName $PlayerName -PlayerNumber $PlayerNumber -PlayerPhoto $PlayerPhoto
+$r=Invoke-SagiSemanticCommand -Command 'SAGI.GOAL.REPLAY.HOME' -GoalConfig $g -CompanionConfig $c
 $r | ConvertTo-Json -Depth 30
 if (-not $r.ok) { exit 2 }
