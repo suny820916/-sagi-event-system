@@ -1,25 +1,26 @@
 {
-  "schema": "SAGI_GOAL_MACRO_V1",
+  "schema": "SAGI_GOAL_REPLAY_V13",
   "bridgeCandidates": [
     "http://127.0.0.1:28190"
   ],
   "companionConfigPath": "../companion-poc/config.json",
   "timings": {
-    "scoreToGoalCardMs": 520,
-    "goalToReplayMs": 1450,
-    "replayHoldMs": 3500,
-    "eventHoldMs": 5400
+    "replaySeconds": 8,
+    "markSettleMs": 450,
+    "goalAnimationMs": 4400,
+    "replayHoldMs": 8000
   },
   "commands": {
-    "graphicsOn": "SAGI.GRAPHICS.ON",
     "replay": "SAGI.REPLAY.PLAY",
     "return": "SAGI.REPLAY.RETURN"
   },
   "safety": {
-    "factFirst": true,
+    "generateReplayBeforeFact": true,
+    "factFirst": false,
     "requireExistingMatchdayState": true,
-    "lockTimeoutMs": 100
+    "lockTimeoutMs": 100,
+    "neverRollbackCommittedGoalOnDeviceFailure": true
   },
   "apexBaseUrl": "http://127.0.0.1:28190",
-  "apexMode": "RC2_APEX"
+  "apexMode": "RC2_APEX_V13"
 }
