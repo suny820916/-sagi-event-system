@@ -29,7 +29,9 @@ jobs:
             'match-engine-poc/TEST_GOAL_HOME_LIVE.ps1',
             'match-engine-poc/TEST_GOAL_AWAY_LIVE.ps1',
             'companion-poc/Sagi.Companion.psm1',
-            'sagi-utc/Invoke-SagiUtcCommand.ps1'
+            'sagi-utc/Invoke-SagiUtcCommand.ps1',
+            'sagi-utc/TEST_UTC_HOME_DRY_RUN.ps1',
+            'sagi-utc/TEST_UTC_HOME_LIVE.ps1'
           )
           foreach($file in $files){
             $tokens=$null;$errors=$null
@@ -55,4 +57,8 @@ jobs:
           Copy-Item 'companion-poc/config.example.json' 'companion-poc/config.json'
           $out = pwsh -NoProfile -File 'match-engine-poc/TEST_GOAL_DRY_RUN.ps1'
           $text = ($out | Out-String)
-          if($text -notmatch '"ok":\s*true'){ throw 'Dry-run did not return ok=true' }
+          if($text -notmatch '"ok":\s*true'){ throw 'MATCH ENGINE dry-run did not return ok=true' }
+          $utc = pwsh -NoProfile -File 'sagi-utc/TEST_UTC_HOME_DRY_RUN.ps1'
+          $utcText = ($utc | Out-String)
+          if($utcText -notmatch '"ok":\s*true'){ throw 'UTC dry-run did not return ok=true' }
+          if($utcText -notmatch 'SAGI.GOAL.REPLAY.HOME'){ throw 'UTC dry-run did not route semantic command' }
