@@ -63,10 +63,11 @@ SAGI Companion POC
 
 1. 安装 Bitfocus Companion 5.1.x。
 2. Companion → Connections → 添加 **StudioCoast · vMix**。
-3. vMix 地址使用本机：`127.0.0.1`，vMix Web Controller/API 端口保持 `8088`。
-4. Companion → Settings → Protocols → 开启 **HTTP API**。
-5. 在 Companion Page 99 建立上表 7 个按钮。
-6. 不要把 Companion 8000 端口做公网端口映射。
+3. Companion 的 vMix 连接使用：Target host `127.0.0.1`，TCP Port `8099`（StudioCoast vMix 模块使用 vMix TCP 端口，不是 Web Controller 端口）。
+4. vMix Web Controller/API 继续保持 `8088`，仅供 SAGI 备用直连 fallback 使用；不要把 Web Controller 改成 8099。
+5. Companion → Settings → Protocols → 开启 **HTTP API**。
+6. 在 Companion Page 99 建立上表 7 个按钮。
+7. 不要把 Companion 8000 端口做公网端口映射。
 
 ## 首次运行
 
