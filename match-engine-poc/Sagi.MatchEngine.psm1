@@ -10,7 +10,7 @@ function Set-SagiProperty {
   param(
     [Parameter(Mandatory=$true)]$Object,
     [Parameter(Mandatory=$true)][string]$Name,
-    $Value
+    [AllowNull()]$Value
   )
   $p = $Object.PSObject.Properties[$Name]
   if ($null -eq $p) {
