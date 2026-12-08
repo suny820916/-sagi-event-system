@@ -1,12 +1,13 @@
-name: SAGI Goal Macro V1
+name: SAGI Match Engine V13 Integration
 
 on:
   push:
     branches:
-      - feature/sagi-goal-macro-v1
+      - feature/sagi-match-engine-v13-integration
     paths:
       - 'match-engine-poc/**'
       - 'companion-poc/**'
+      - 'sagi-utc/**'
       - '.github/workflows/sagi-goal-macro-v1.yml'
   workflow_dispatch:
 
@@ -27,7 +28,8 @@ jobs:
             'match-engine-poc/TEST_GOAL_DRY_RUN.ps1',
             'match-engine-poc/TEST_GOAL_HOME_LIVE.ps1',
             'match-engine-poc/TEST_GOAL_AWAY_LIVE.ps1',
-            'companion-poc/Sagi.Companion.psm1'
+            'companion-poc/Sagi.Companion.psm1',
+            'sagi-utc/Invoke-SagiUtcCommand.ps1'
           )
           foreach($file in $files){
             $tokens=$null;$errors=$null
