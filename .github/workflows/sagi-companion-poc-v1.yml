@@ -19,7 +19,8 @@ jobs:
           $files = @(
             'companion-poc/Sagi.Companion.psm1',
             'companion-poc/TEST_SAGI_COMPANION.ps1',
-            'companion-poc/SELF_TEST.ps1'
+            'companion-poc/SELF_TEST.ps1',
+            'companion-poc/FALLBACK_TEST.ps1'
           )
           foreach ($file in $files) {
             $tokens = $null
