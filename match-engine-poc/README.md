@@ -115,3 +115,29 @@ Implementation principle:
 - vMix native event creation should use ReplayMarkInOut / ReplayMarkInOutLive with the existing configured replay window.
 - Only after the new event exists should ReplayPlayLastEventToOutput run.
 - V10 remains a useful partial baseline for score + playback + return, but is NOT the final one-touch goal replay baseline.
+
+
+## RC2 REPLAY CONTRACT VERIFIED — 2026-12-08
+
+Read-only inspection of the live RC2/APEX runtime confirmed:
+
+- supported replay windows: 5 / 8 / 12 seconds
+- default replay window: 8 seconds
+- ensure recording: ReplayStartRecording -> ReplayLive
+- create a real new replay event: ReplayMarkInOutLive(value=seconds)
+- wait ~450 ms after mark
+- select Replay A before playback
+- playback uses the latest event
+- end with ReplayStopEvents on channel A, then return to main
+
+Correct one-touch goal replay order is now:
+
+**GENERATE NEW REPLAY EVENT -> SCORE +1 -> PLAY JUST-GENERATED REPLAY -> STOP REPLAY -> RETURN MAIN**
+
+Safety:
+- replay generation failure => do not change score
+- score commit failure => do not start playback
+- playback failure after score commit => keep the real football fact; mark device path degraded
+- GOAL player card remains a separate operator action
+
+V12 physical-test package implements this order with an 8-second window.
