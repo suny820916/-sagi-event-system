@@ -43,10 +43,10 @@ if (-not $health.vmixDirectReachable) {
 }
 
 $tests = @(
-  [pscustomobject]@{ command='SAGI.CAM.1'; expected=1 },
-  [pscustomobject]@{ command='SAGI.CAM.2'; expected=2 },
-  [pscustomobject]@{ command='SAGI.CAM.3'; expected=3 },
-  [pscustomobject]@{ command='SAGI.REPLAY.RETURN'; expected=1 }
+  [pscustomobject]@{ command='SAGI.CAM.1'; expectedInput=1 },
+  [pscustomobject]@{ command='SAGI.CAM.2'; expectedInput=2 },
+  [pscustomobject]@{ command='SAGI.CAM.3'; expectedInput=3 },
+  [pscustomobject]@{ command='SAGI.REPLAY.RETURN'; expectedInput=1 }
 )
 
 foreach ($t in $tests) {
@@ -61,8 +61,8 @@ foreach ($t in $tests) {
 
   Start-Sleep -Milliseconds 350
   $active = Get-VmixActiveInput -Config $cfg
-  if ($active -ne [int]$t.expected) {
-    throw ("vMix Program verification failed for " + $t.command + ". Expected active Input " + $t.expected + ", actual " + $active)
+  if ($active -ne [int]$t.expectedInput) {
+    throw ("vMix Program verification failed for " + $t.command + ". Expected active Input " + $t.expectedInput + ", actual " + $active)
   }
 
   Write-Host (("PASS  route={0}  active={1}  latency={2}ms" -f $r.route,$active,$r.latencyMs)) -ForegroundColor Green
