@@ -44,8 +44,9 @@ GOAL V1 不重做图形。直接复用现有 SAGI BROADCAST 的：
 3. Companion 正常运行，HTTP API 开启。
 4. 复制 `goal-macro.example.json` 为 `goal-macro.json`。
 5. 确保 `../companion-poc/config.json` 存在。
-6. 先运行 `TEST_GOAL_DRY_RUN.ps1`。
-7. 再运行 `TEST_GOAL_HOME_LIVE.ps1`。
+6. 先运行 `CHECK_ENV.ps1`，确认当前比赛和比分，不修改任何数据。
+7. 再运行 `TEST_GOAL_DRY_RUN.ps1`。
+8. 最后才运行 `TEST_GOAL_HOME_LIVE.ps1`。
 
 ## V1 不做
 
