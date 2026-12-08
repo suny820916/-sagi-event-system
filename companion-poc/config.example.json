@@ -6,39 +6,83 @@
   "fallbackToVmix": true,
   "commands": {
     "SAGI.CAM.1": {
-      "label": "CAM1",
-      "companion": { "page": 99, "row": 0, "column": 0 },
-      "fallback": { "function": "Cut", "input": "1" }
+      "label": "主机位",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 1
+      },
+      "fallback": {
+        "function": "Cut",
+        "input": "1"
+      }
     },
     "SAGI.CAM.2": {
-      "label": "CAM2",
-      "companion": { "page": 99, "row": 0, "column": 1 },
-      "fallback": { "function": "Cut", "input": "2" }
+      "label": "2号机位",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 2
+      },
+      "fallback": {
+        "function": "Cut",
+        "input": "2"
+      }
     },
     "SAGI.CAM.3": {
-      "label": "CAM3",
-      "companion": { "page": 99, "row": 0, "column": 2 },
-      "fallback": { "function": "Cut", "input": "3" }
+      "label": "3号机位",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 3
+      },
+      "fallback": {
+        "function": "Cut",
+        "input": "3"
+      }
     },
     "SAGI.REPLAY.PLAY": {
       "label": "最近回放",
-      "companion": { "page": 99, "row": 0, "column": 3 },
-      "fallback": { "function": "ReplayPlayLastEventToOutput" }
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 4
+      },
+      "fallback": {
+        "function": "ReplayPlayLastEventToOutput"
+      }
     },
     "SAGI.REPLAY.RETURN": {
       "label": "回主画面",
-      "companion": { "page": 99, "row": 0, "column": 4 },
-      "fallback": { "function": "Cut", "input": "1" }
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 5
+      },
+      "fallback": {
+        "function": "Cut",
+        "input": "1"
+      }
     },
     "SAGI.OVERLAY.TEST.ON": {
-      "label": "测试 Overlay 开",
-      "companion": { "page": 99, "row": 0, "column": 5 },
+      "label": "图文开",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 6
+      },
       "fallback": null
     },
     "SAGI.OVERLAY.TEST.OFF": {
-      "label": "测试 Overlay 关",
-      "companion": { "page": 99, "row": 0, "column": 6 },
-      "fallback": { "function": "OverlayInput1Out" }
+      "label": "图文关",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 7
+      },
+      "fallback": {
+        "function": "OverlayInput1Out"
+      }
     }
   }
 }
