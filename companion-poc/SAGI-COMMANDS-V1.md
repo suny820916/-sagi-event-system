@@ -1,0 +1,35 @@
+# SAGI COMMAND BUS V1 — POC Contract
+
+这是 Companion POC 的命令命名基线，不代表已接入 MATCH ENGINE。
+
+## 命名原则
+
+- 使用稳定的业务命令，不暴露 Companion Page/Button 编号给上层。
+- MATCH ENGINE / UTC 以后只认识 `SAGI.*` 命令。
+- Companion 位置、vMix Input 编号属于设备映射，可替换。
+- 当前 POC 禁止比分、计时、球员事件等状态写入。
+
+## V1 POC 命令
+
+- `SAGI.CAM.1`
+- `SAGI.CAM.2`
+- `SAGI.CAM.3`
+- `SAGI.REPLAY.PLAY`
+- `SAGI.REPLAY.RETURN`
+- `SAGI.OVERLAY.TEST.ON`
+- `SAGI.OVERLAY.TEST.OFF`
+
+## 下一阶段（通过实机验收后）
+
+计划扩展，但暂不实现：
+
+- `SAGI.GOAL.HOME`
+- `SAGI.GOAL.AWAY`
+- `SAGI.CARD.YELLOW.HOME`
+- `SAGI.CARD.YELLOW.AWAY`
+- `SAGI.CARD.RED.HOME`
+- `SAGI.CARD.RED.AWAY`
+- `SAGI.SUB.HOME`
+- `SAGI.SUB.AWAY`
+
+比赛事实仍由 MATCH ENGINE 保存；Companion 只负责执行设备动作。
