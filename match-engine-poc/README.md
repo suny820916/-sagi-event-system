@@ -56,3 +56,14 @@ GOAL V1 不重做图形。直接复用现有 SAGI BROADCAST 的：
 - 不把 n8n 放进实时链。
 - 不自动猜球员。
 - 不在 Companion 内保存比分。
+
+
+## RC2 / APEX verified endpoint
+
+2026-12-08 实机只读检查确认：
+- Base: `http://127.0.0.1:28190`
+- `GET /health`: 200
+- `GET /api/matchday`: 200
+- `GET /api/state`: 200
+- 当前 APEX 可直接作为 GOAL V1 的比赛状态源。
+- 不再扫描旧 8100-8120 Bridge 端口。
