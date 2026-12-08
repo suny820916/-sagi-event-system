@@ -136,3 +136,14 @@ SAGI Companion POC
   - Companion HTTP API：OK
   - vMix Web API 8088：OK
   - 主机位 / 2号机位 / 3号机位 / 回主画面：全部 route=companion PASS
+
+
+- 2026-12-08 fallback V3 实机验证：PASS
+  - Companion HTTP API：UNREACHABLE（Companion 已完全退出）
+  - vMix Web API 8088：OK
+  - 主机位：route=vmix-direct-fallback active=1
+  - 2号机位：route=vmix-direct-fallback active=2
+  - 3号机位：route=vmix-direct-fallback active=3
+  - 回主画面：route=vmix-direct-fallback active=1
+  - 用户确认 vMix Program 实际机位同步切换
+  - 结论：Companion 不是 SAGI 现场单点故障；vMix 8088 直连备用链可用
