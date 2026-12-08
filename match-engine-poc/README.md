@@ -79,3 +79,24 @@ Physical validation on the live Windows/vMix workstation:
 - PowerShell/HTTP -> Companion -> vMix PLAY LAST REPLAY: PASS
 
 Conclusion: Companion v5.1.4 and the StudioCoast vMix connection are not the current GOAL-macro failure point. The remaining issue is the APEX event/state commit sequence. Device execution is frozen as a verified baseline.
+
+
+## OPERATOR FLOW DECISION — 2026-12-08
+
+Current SAGI RC2/APEX intentionally separates two operator actions:
+
+1. **GOAL PLAYER CARD** — choose HOME/AWAY + player, then show only the GOAL player card.
+2. **ONE-TOUCH GOAL REPLAY** — score +1 -> play last replay -> return to main.
+
+These must remain separate in MATCH ENGINE / SAGI UTC. Do not re-couple them into one mandatory macro.
+
+### Physical validation
+- V10 score commit: PASS
+- Companion replay trigger: PASS
+- Companion return-to-main: PASS
+- Undo to pre-test score: PASS
+- No forced second graphics overlay: PASS
+
+V10 is therefore frozen as the **one-touch goal replay baseline**, not as a player-card macro.
+
+Next work item: build and validate the independent GOAL PLAYER CARD command using the existing SAGI player-card asset/flow.
