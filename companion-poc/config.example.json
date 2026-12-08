@@ -83,6 +83,26 @@
       "fallback": {
         "function": "OverlayInput1Out"
       }
+    },
+    "SAGI.GRAPHICS.ON": {
+      "label": "图文开",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 6
+      },
+      "fallback": null
+    },
+    "SAGI.GRAPHICS.OFF": {
+      "label": "图文关",
+      "companion": {
+        "page": 1,
+        "row": 0,
+        "column": 7
+      },
+      "fallback": {
+        "function": "OverlayInput1Out"
+      }
     }
   }
 }
