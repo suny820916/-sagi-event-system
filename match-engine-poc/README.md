@@ -1,0 +1,57 @@
+# SAGI MATCH ENGINE · GOAL MACRO V1
+
+状态：独立 POC。**不修改现有 BROADCAST 稳定核心。**
+
+## 目标
+
+把“主队进球 / 客队进球”从单纯按钮升级为足球业务命令：
+
+```
+SAGI.GOAL.HOME / SAGI.GOAL.AWAY
+       |
+       +--> 先提交比赛事实（比分 +1）
+       +--> SAGI 图形状态通道更新比分
+       +--> GOAL + 球员卡
+       +--> Companion 执行最近回放
+       +--> Companion 执行回主画面
+```
+
+原则：
+
+- 比赛事实先落地，再做设备动作。
+- Companion 只负责设备执行，不保存比分。
+- Companion 不可用时，Replay / Return 继续使用已验收的 vMix 8088 fallback。
+- GOAL 宏失败时不回滚已经发生的进球事实；设备层失败只标记为 degraded。
+- 使用独占锁防止双击重复加分。
+- 每次状态发布都生成新的 `commandId`，让现有 vMix Graphics 能识别更新。
+
+## 复用现有稳定资产
+
+GOAL V1 不重做图形。直接复用现有 SAGI BROADCAST 的：
+
+- `/api/matchday`
+- 比分牌更新
+- GOAL 展开动画
+- 球员照片 / 姓名 / 号码卡
+- CLEAR_EVENT
+- Overlay 1
+- Companion Replay / Return
+
+## 实机测试顺序
+
+1. 先启动现有 SAGI BROADCAST / Bridge。
+2. vMix 保持打开。
+3. Companion 正常运行，HTTP API 开启。
+4. 复制 `goal-macro.example.json` 为 `goal-macro.json`。
+5. 确保 `../companion-poc/config.json` 存在。
+6. 先运行 `TEST_GOAL_DRY_RUN.ps1`。
+7. 再运行 `TEST_GOAL_HOME_LIVE.ps1`。
+
+## V1 不做
+
+- 不替换 RC2 / R8.33 稳定版本。
+- 不改比分牌视觉。
+- 不重做球员数据库。
+- 不把 n8n 放进实时链。
+- 不自动猜球员。
+- 不在 Companion 内保存比分。
