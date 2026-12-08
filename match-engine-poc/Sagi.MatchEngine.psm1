@@ -78,6 +78,23 @@ function Get-SagiMatchday {
   return ($raw | ConvertFrom-Json)
 }
 
+function Get-SagiRevision {
+  param($State)
+  try {
+    $p=$State.PSObject.Properties['revision']
+    if ($null -ne $p) { return [long]$p.Value }
+  } catch {}
+  return $null
+}
+
+function Test-SagiStaleRevisionError {
+  param($ErrorRecord)
+  $parts=@()
+  try { $parts += [string]$ErrorRecord.ErrorDetails.Message } catch {}
+  try { $parts += [string]$ErrorRecord.Exception.Message } catch {}
+  return (($parts -join ' ') -match 'STALE_MATCHDAY_REVISION')
+}
+
 function Publish-SagiMatchday {
   [CmdletBinding()]
   param(
@@ -85,10 +102,46 @@ function Publish-SagiMatchday {
     [Parameter(Mandatory=$true)]$State
   )
 
-  Set-SagiProperty -Object $State -Name 'commandId' -Value ('me_'+[Guid]::NewGuid().ToString('N'))
-  Set-SagiProperty -Object $State -Name 'updatedAt' -Value ([DateTime]::UtcNow.ToString('o'))
-  $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $State -TimeoutMs 1800
-  return ($r.Content | ConvertFrom-Json)
+  $desired=Copy-SagiJsonObject $State
+  for($attempt=1;$attempt -le 4;$attempt++){
+    $latest=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
+    if($null -eq $latest){ throw 'Latest APEX matchday state is empty.' }
+    $latestRevision=Get-SagiRevision $latest
+
+    if($null -ne $latestRevision){
+      Set-SagiProperty -Object $desired -Name 'revision' -Value $latestRevision
+    }
+    Set-SagiProperty -Object $desired -Name 'commandId' -Value ('me_'+[Guid]::NewGuid().ToString('N'))
+    Set-SagiProperty -Object $desired -Name 'updatedAt' -Value ([DateTime]::UtcNow.ToString('o'))
+
+    try{
+      $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $desired -TimeoutMs 1800
+      return ($r.Content | ConvertFrom-Json)
+    }catch{
+      if(-not (Test-SagiStaleRevisionError $_)){ throw }
+
+      $probe=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
+      $probeRevision=Get-SagiRevision $probe
+      if($null -ne $latestRevision -and $null -ne $probeRevision -and $probeRevision -ne $latestRevision){
+        Start-Sleep -Milliseconds 40
+        continue
+      }
+
+      if($null -ne $latestRevision){
+        Set-SagiProperty -Object $desired -Name 'revision' -Value ($latestRevision+1)
+        Set-SagiProperty -Object $desired -Name 'commandId' -Value ('me_'+[Guid]::NewGuid().ToString('N'))
+        Set-SagiProperty -Object $desired -Name 'updatedAt' -Value ([DateTime]::UtcNow.ToString('o'))
+        try{
+          $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/matchday') -Method POST -Body $desired -TimeoutMs 1800
+          return ($r.Content | ConvertFrom-Json)
+        }catch{
+          if(-not (Test-SagiStaleRevisionError $_)){ throw }
+        }
+      }
+      Start-Sleep -Milliseconds 40
+    }
+  }
+  throw 'APEX revision handshake failed after retries.'
 }
 
 function Get-SagiClockText {
