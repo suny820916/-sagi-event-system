@@ -127,4 +127,6 @@ SAGI Companion POC
 - CAM3 / PGM 3 实机 Test：PASS（用户确认主输出成功切到 Input 3）
 - Replay / Play Last Event to Output（Channel A）实机 Test：PASS
 - Return / Send Input 1 to Program 实机 Test：PASS（Replay 后成功回到主画面 Input 1）
-- 当前状态：CAM1/CAM2/CAM3 + Replay + Return 已实机通过；Overlay、fallback 尚待验收。
+- Overlay 1 / 比分牌图文开：PASS（可持续显示）
+- Overlay 1 / 图文关：PASS（可正常关闭）
+- 当前状态：CAM1/CAM2/CAM3 + Replay + Return + Overlay 开/关已实机通过；仅 fallback 尚待验收。
