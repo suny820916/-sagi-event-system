@@ -13,7 +13,7 @@
         "column": 1
       },
       "fallback": {
-        "function": "Cut",
+        "function": "CutDirect",
         "input": "1"
       }
     },
@@ -25,7 +25,7 @@
         "column": 2
       },
       "fallback": {
-        "function": "Cut",
+        "function": "CutDirect",
         "input": "2"
       }
     },
@@ -37,7 +37,7 @@
         "column": 3
       },
       "fallback": {
-        "function": "Cut",
+        "function": "CutDirect",
         "input": "3"
       }
     },
@@ -60,7 +60,7 @@
         "column": 5
       },
       "fallback": {
-        "function": "Cut",
+        "function": "CutDirect",
         "input": "1"
       }
     },
