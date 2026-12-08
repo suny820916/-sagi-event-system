@@ -21,14 +21,25 @@
 - `SAGI.GRAPHICS.ON`（语义别名，当前映射到 1/0/6）
 - `SAGI.GRAPHICS.OFF`（语义别名，当前映射到 1/0/7）
 
-## MATCH ENGINE V1
+## MATCH ENGINE V13 · 正式语义命令
 
-已开始实现：
+当前正式命令：
+
+- `SAGI.GOAL.REPLAY.HOME` — 主队一键进球回放（V13 HOME 已实机通过）
+- `SAGI.GOAL.REPLAY.AWAY` — 客队一键进球回放（同合同，待单独实机验收）
+
+兼容别名：
 
 - `SAGI.GOAL.HOME`
 - `SAGI.GOAL.AWAY`
 
-这两个不是单一 Companion 按钮，而是 MATCH ENGINE 业务宏：比赛事实提交 → SAGI 图形 → Replay → Return。
+这不是单一 Companion 按钮，而是 MATCH ENGINE 业务宏。
+
+V13 顺序：
+
+`生成真实 Replay event → 比分 +1 + 正常 GOAL 动画 → 播放刚生成 Replay A → 停止回放 → 自动回主`
+
+“仅播进球球员卡”保持独立，不包含在一键进球回放命令中。
 
 ## 下一阶段
 
