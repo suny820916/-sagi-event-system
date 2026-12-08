@@ -1,6 +1,6 @@
 # SAGI COMMAND BUS V1 — POC Contract
 
-这是 Companion POC 的命令命名基线，不代表已接入 MATCH ENGINE。
+这是 SAGI COMMAND BUS 的命令命名基线。Companion POC 已通过实机验收；GOAL V1 开始由 MATCH ENGINE 编排。
 
 ## 命名原则
 
@@ -18,13 +18,21 @@
 - `SAGI.REPLAY.RETURN`
 - `SAGI.OVERLAY.TEST.ON`
 - `SAGI.OVERLAY.TEST.OFF`
+- `SAGI.GRAPHICS.ON`（语义别名，当前映射到 1/0/6）
+- `SAGI.GRAPHICS.OFF`（语义别名，当前映射到 1/0/7）
 
-## 下一阶段（通过实机验收后）
+## MATCH ENGINE V1
 
-计划扩展，但暂不实现：
+已开始实现：
 
 - `SAGI.GOAL.HOME`
 - `SAGI.GOAL.AWAY`
+
+这两个不是单一 Companion 按钮，而是 MATCH ENGINE 业务宏：比赛事实提交 → SAGI 图形 → Replay → Return。
+
+## 下一阶段
+
+计划扩展：
 - `SAGI.CARD.YELLOW.HOME`
 - `SAGI.CARD.YELLOW.AWAY`
 - `SAGI.CARD.RED.HOME`
