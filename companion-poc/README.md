@@ -116,3 +116,11 @@ SAGI Companion POC
 7. 断外网后重复上述测试，结果不受影响。
 
 **没有完成真实 vMix 验收前，不进入 GOAL 宏，不接 MATCH ENGINE/UTC。**
+
+
+## 实机验收记录
+
+- 2026-12-08：Companion v5.1.4 + StudioCoast vMix module v5.0.6
+- vMix connection: 127.0.0.1 / TCP 8099
+- CAM1 / PGM 1 实机 Test：PASS（用户确认主输出成功切到 Input 1）
+- 当前状态：仅 CAM1 已实机通过；CAM2/CAM3、Replay、Overlay、fallback 尚待验收。
