@@ -29,7 +29,8 @@ function Get-SagiGoalConfig {
   }
   $raw = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Path), [Text.Encoding]::UTF8)
   $cfg = $raw | ConvertFrom-Json
-  if ([string]$cfg.schema -ne 'SAGI_GOAL_MACRO_V1') {
+  $supported=@('SAGI_GOAL_MACRO_V1','SAGI_GOAL_REPLAY_V13')
+  if (-not ($supported -contains [string]$cfg.schema)) {
     throw "Unsupported goal macro schema: $($cfg.schema)"
   }
   return $cfg
@@ -68,6 +69,45 @@ function Invoke-SagiJsonHttpRetry {
     }
   }
   throw $last
+}
+
+
+function Invoke-SagiApexVmixCommand {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)][string]$BridgeBaseUrl,
+    [Parameter(Mandatory=$true)][string]$FunctionName,
+    [string]$Value='',
+    [string]$Channel='',
+    [string]$Label=''
+  )
+
+  $cmd=[pscustomobject][ordered]@{
+    commandId=([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()+'_'+[Guid]::NewGuid().ToString('N').Substring(0,5))
+    functionName=$FunctionName
+    input=''
+    duration=0
+    value=$Value
+    channel=$Channel
+    label=$Label
+    issuedAt=[DateTime]::UtcNow.ToString('o')
+    version='V4.31.0-LAN'
+  }
+
+  $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/vmix') -Method POST -Body $cmd -TimeoutMs 5000
+  $ack=$null
+  try { $ack=$r.Content | ConvertFrom-Json } catch {}
+  if($null -eq $ack -or -not $ack.PSObject.Properties['ok'] -or $ack.ok -ne $true){
+    throw ('APEX vMix command not confirmed: '+$FunctionName)
+  }
+
+  return [pscustomobject]@{
+    ok=$true
+    functionName=$FunctionName
+    value=$Value
+    channel=$Channel
+    commandId=[string]$cmd.commandId
+  }
 }
 
 function Resolve-SagiBridge {
@@ -191,7 +231,8 @@ function New-SagiGoalEvent {
     [string]$PlayerName='',
     [string]$PlayerNumber='',
     [string]$PlayerPosition='',
-    [string]$PlayerPhoto=''
+    [string]$PlayerPhoto='',
+    [switch]$DisplayOnly
   )
 
   $team = if ($Side -eq 'HOME') {
@@ -206,14 +247,19 @@ function New-SagiGoalEvent {
     type='GOAL'
     side=$Side
     team=$team
+    at=Get-SagiClockText -State $State
+    eventId=('goal|'+[string]$State.fixtureKey+'|'+$Side+'|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+    fixtureKey=[string]$State.fixtureKey
+    sequence=$null
+    displayOnly=[bool]$DisplayOnly
     player=[pscustomobject][ordered]@{
       id=$PlayerId
       name=$PlayerName
       number=$PlayerNumber
       position=$PlayerPosition
       photo=$PlayerPhoto
+      goals=0
     }
-    at=Get-SagiClockText -State $State
   }
 }
 
@@ -296,33 +342,47 @@ function Invoke-SagiGoalMacro {
     [Parameter(Mandatory=$true)]$GoalConfig,
     [Parameter(Mandatory=$true)]$CompanionConfig,
     [Parameter(Mandatory=$true)][ValidateSet('HOME','AWAY')][string]$Side,
-    [string]$PlayerId='',
-    [string]$PlayerName='',
-    [string]$PlayerNumber='',
-    [string]$PlayerPosition='',
-    [string]$PlayerPhoto='',
     [switch]$DryRun
   )
 
-  $macroId='goal_'+[Guid]::NewGuid().ToString('N')
+  $macroId='goalreplay_'+[Guid]::NewGuid().ToString('N')
   $started=[DateTime]::UtcNow
   $steps=New-Object System.Collections.Generic.List[object]
   $lock=$null
   $factCommitted=$false
   $degraded=$false
 
+  $replaySeconds=8
+  try{$replaySeconds=[int]$GoalConfig.timings.replaySeconds}catch{}
+  if(-not (@(5,8,12) -contains $replaySeconds)){$replaySeconds=8}
+
+  $markSettleMs=450
+  try{$markSettleMs=[int]$GoalConfig.timings.markSettleMs}catch{}
+  if($markSettleMs -lt 0){$markSettleMs=450}
+
+  $goalAnimationMs=4400
+  try{$goalAnimationMs=[int]$GoalConfig.timings.goalAnimationMs}catch{}
+  if($goalAnimationMs -lt 0){$goalAnimationMs=4400}
+
+  $replayHoldMs=$replaySeconds*1000
+  try{$replayHoldMs=[int]$GoalConfig.timings.replayHoldMs}catch{}
+  if($replayHoldMs -le 0){$replayHoldMs=$replaySeconds*1000}
+
   if ($DryRun) {
     return [pscustomobject][ordered]@{
       ok=$true; macroId=$macroId; side=$Side; dryRun=$true; factCommitted=$false; degraded=$false;
+      command=if($Side -eq 'HOME'){'SAGI.GOAL.REPLAY.HOME'}else{'SAGI.GOAL.REPLAY.AWAY'};
       plan=@(
-        'resolve bridge',
-        'read existing matchday state',
-        'score +1 and persist',
-        'ensure graphics overlay',
-        'publish GOAL player card',
-        'play last replay event',
-        'return to main camera',
-        'clear GOAL card'
+        ('ReplayStartRecording -> ReplayLive -> ReplayMarkInOutLive('+[string]$replaySeconds+'s)'),
+        'wait for replay event settle',
+        'commit SCORE +1 and normal GOAL event in one APEX revision',
+        ('allow SAGI GOAL animation '+[string]$goalAnimationMs+'ms'),
+        'clear GOAL event without rolling score back',
+        'ReplaySelectChannelA',
+        'play just-generated replay through Companion',
+        ('hold replay '+[string]$replayHoldMs+'ms'),
+        'ReplayStopEvents channel A',
+        'return to main through Companion'
       )
     }
   }
@@ -332,76 +392,102 @@ function Invoke-SagiGoalMacro {
     $bridge=Resolve-SagiBridge -Config $GoalConfig
     $before=Get-SagiMatchday -BridgeBaseUrl $bridge
     if ($null -eq $before) {
-      throw 'No existing matchday state. Open/load the current match in SAGI BROADCAST before running GOAL macro.'
+      throw 'No existing matchday state. Open/load the current match in SAGI BROADCAST before running GOAL replay.'
     }
 
-    $fact=Set-SagiGoalFact -State $before -Side $Side
-    $null=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $fact
-    $factCommitted=$true
-    $steps.Add([pscustomobject]@{step='FACT_COMMIT';ok=$true;route='matchday';homeScore=$fact.homeScore;awayScore=$fact.awayScore})
+    # V13 PHYSICAL BASELINE: generate the replay event BEFORE changing the score.
+    $null=Invoke-SagiApexVmixCommand -BridgeBaseUrl $bridge -FunctionName 'ReplayStartRecording' -Label 'MATCH ENGINE V13 · ensure Instant Replay recording'
+    $steps.Add([pscustomobject]@{step='REPLAY_RECORDING';ok=$true;route='apex-vmix';function='ReplayStartRecording'})
 
-    try {
-      $r=Invoke-SagiCommand -Config $CompanionConfig -Command ([string]$GoalConfig.commands.graphicsOn)
-      $steps.Add([pscustomobject]@{step='GRAPHICS_ON';ok=$r.ok;route=$r.route;error=$r.error})
-      if (-not $r.ok) { $degraded=$true }
-    } catch {
-      $degraded=$true
-      $steps.Add([pscustomobject]@{step='GRAPHICS_ON';ok=$false;route='failed';error=$_.Exception.Message})
-    }
+    Start-Sleep -Milliseconds 180
+    $null=Invoke-SagiApexVmixCommand -BridgeBaseUrl $bridge -FunctionName 'ReplayLive' -Label 'MATCH ENGINE V13 · Replay LIVE before mark'
+    $steps.Add([pscustomobject]@{step='REPLAY_LIVE';ok=$true;route='apex-vmix';function='ReplayLive'})
 
-    $scoreDelay=[int]$GoalConfig.timings.scoreToGoalCardMs
-    if ($scoreDelay -gt 0) { Start-Sleep -Milliseconds $scoreDelay }
+    $null=Invoke-SagiApexVmixCommand -BridgeBaseUrl $bridge -FunctionName 'ReplayMarkInOutLive' -Value ([string]$replaySeconds) -Label ('MATCH ENGINE V13 · generate previous '+$replaySeconds+' seconds')
+    $steps.Add([pscustomobject]@{step='REPLAY_GENERATE';ok=$true;route='apex-vmix';function='ReplayMarkInOutLive';seconds=$replaySeconds})
 
-    $ev=New-SagiGoalEvent -Side $Side -State $fact -PlayerId $PlayerId -PlayerName $PlayerName -PlayerNumber $PlayerNumber -PlayerPosition $PlayerPosition -PlayerPhoto $PlayerPhoto
+    if($markSettleMs -gt 0){Start-Sleep -Milliseconds $markSettleMs}
+
+    # Only after replay generation is confirmed do we commit the football fact.
+    $fact=Copy-SagiJsonObject $before
+    $homeScore=0;$awayScore=0
+    try{$homeScore=[int]$fact.homeScore}catch{}
+    try{$awayScore=[int]$fact.awayScore}catch{}
+    if($Side -eq 'HOME'){$homeScore++}else{$awayScore++}
+    Set-SagiProperty -Object $fact -Name 'homeScore' -Value $homeScore
+    Set-SagiProperty -Object $fact -Name 'awayScore' -Value $awayScore
+    Set-SagiProperty -Object $fact -Name 'scoreboardVisible' -Value $true
+
+    $ev=New-SagiGoalEvent -Side $Side -State $before
     $eventState=Add-SagiGoalEventLog -State $fact -Event $ev -BeforeState $before
     Set-SagiProperty -Object $eventState -Name 'event' -Value $ev
-    $null=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $eventState
-    $steps.Add([pscustomobject]@{step='GOAL_CARD';ok=$true;route='matchday';player=$ev.player.name})
 
-    $goalToReplay=[int]$GoalConfig.timings.goalToReplayMs
-    $remaining=[Math]::Max(0,$goalToReplay-$scoreDelay)
-    if ($remaining -gt 0) { Start-Sleep -Milliseconds $remaining }
+    $commit=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $eventState
+    $factCommitted=$true
+    $steps.Add([pscustomobject]@{step='FACT_AND_GOAL_EVENT';ok=$true;route='matchday';revision=$commit.revision;homeScore=$homeScore;awayScore=$awayScore;displayOnly=$false})
+
+    if($goalAnimationMs -gt 0){Start-Sleep -Milliseconds $goalAnimationMs}
+
+    # GOAL cleanup is best-effort and must never undo a real committed goal.
+    try{
+      $clearBase=Get-SagiMatchday -BridgeBaseUrl $bridge
+      $clear=Copy-SagiJsonObject $clearBase
+      Set-SagiProperty -Object $clear -Name 'event' -Value $null
+      $clearAck=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $clear
+      $steps.Add([pscustomobject]@{step='GOAL_EVENT_CLEAR';ok=$true;route='matchday';revision=$clearAck.revision})
+    }catch{
+      $degraded=$true
+      $steps.Add([pscustomobject]@{step='GOAL_EVENT_CLEAR';ok=$false;route='matchday';error=$_.Exception.Message})
+    }
+
+    # Current RC2 contract explicitly selects Replay A before playing the newest event.
+    try{
+      $null=Invoke-SagiApexVmixCommand -BridgeBaseUrl $bridge -FunctionName 'ReplaySelectChannelA' -Label 'MATCH ENGINE V13 · select Replay A'
+      $steps.Add([pscustomobject]@{step='REPLAY_SELECT_A';ok=$true;route='apex-vmix'})
+    }catch{
+      $degraded=$true
+      $steps.Add([pscustomobject]@{step='REPLAY_SELECT_A';ok=$false;route='apex-vmix';error=$_.Exception.Message})
+    }
 
     try {
       $r=Invoke-SagiCommand -Config $CompanionConfig -Command ([string]$GoalConfig.commands.replay)
-      $steps.Add([pscustomobject]@{step='REPLAY';ok=$r.ok;route=$r.route;error=$r.error})
+      $steps.Add([pscustomobject]@{step='REPLAY_PLAY';ok=$r.ok;route=$r.route;error=$r.error})
       if (-not $r.ok) { $degraded=$true }
     } catch {
       $degraded=$true
-      $steps.Add([pscustomobject]@{step='REPLAY';ok=$false;route='failed';error=$_.Exception.Message})
+      $steps.Add([pscustomobject]@{step='REPLAY_PLAY';ok=$false;route='failed';error=$_.Exception.Message})
     }
 
-    $replayHold=[int]$GoalConfig.timings.replayHoldMs
-    if ($replayHold -gt 0) { Start-Sleep -Milliseconds $replayHold }
+    if($replayHoldMs -gt 0){Start-Sleep -Milliseconds $replayHoldMs}
+
+    try{
+      $null=Invoke-SagiApexVmixCommand -BridgeBaseUrl $bridge -FunctionName 'ReplayStopEvents' -Channel 'A' -Label 'MATCH ENGINE V13 · stop Replay A'
+      $steps.Add([pscustomobject]@{step='REPLAY_STOP';ok=$true;route='apex-vmix';channel='A'})
+    }catch{
+      $degraded=$true
+      $steps.Add([pscustomobject]@{step='REPLAY_STOP';ok=$false;route='apex-vmix';error=$_.Exception.Message})
+    }
 
     try {
       $r=Invoke-SagiCommand -Config $CompanionConfig -Command ([string]$GoalConfig.commands.return)
-      $steps.Add([pscustomobject]@{step='RETURN';ok=$r.ok;route=$r.route;error=$r.error})
+      $steps.Add([pscustomobject]@{step='RETURN_MAIN';ok=$r.ok;route=$r.route;error=$r.error})
       if (-not $r.ok) { $degraded=$true }
     } catch {
       $degraded=$true
-      $steps.Add([pscustomobject]@{step='RETURN';ok=$false;route='failed';error=$_.Exception.Message})
+      $steps.Add([pscustomobject]@{step='RETURN_MAIN';ok=$false;route='failed';error=$_.Exception.Message})
     }
 
-    $eventHold=[int]$GoalConfig.timings.eventHoldMs
-    $elapsedAfterCard=$remaining+$replayHold
-    $clearWait=[Math]::Max(0,$eventHold-$elapsedAfterCard)
-    if ($clearWait -gt 0) { Start-Sleep -Milliseconds $clearWait }
-
-    $clearState=Copy-SagiJsonObject $eventState
-    Set-SagiProperty -Object $clearState -Name 'event' -Value ([pscustomobject]@{type='CLEAR_EVENT'})
-    $null=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $clearState
-    $steps.Add([pscustomobject]@{step='CLEAR_EVENT';ok=$true;route='matchday'})
-
+    $truth=Get-SagiMatchday -BridgeBaseUrl $bridge
     $result=[pscustomobject][ordered]@{
       ok=$true
       macroId=$macroId
+      command=if($Side -eq 'HOME'){'SAGI.GOAL.REPLAY.HOME'}else{'SAGI.GOAL.REPLAY.AWAY'}
       side=$Side
       dryRun=$false
       factCommitted=$factCommitted
       degraded=$degraded
-      score=([string]$fact.homeScore+':'+[string]$fact.awayScore)
-      player=$ev.player
+      replaySeconds=$replaySeconds
+      score=([string]$truth.homeScore+':'+[string]$truth.awayScore)
       durationMs=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
       steps=@($steps)
     }
@@ -411,6 +497,7 @@ function Invoke-SagiGoalMacro {
     $result=[pscustomobject][ordered]@{
       ok=$false
       macroId=$macroId
+      command=if($Side -eq 'HOME'){'SAGI.GOAL.REPLAY.HOME'}else{'SAGI.GOAL.REPLAY.AWAY'}
       side=$Side
       dryRun=$false
       factCommitted=$factCommitted
@@ -426,4 +513,22 @@ function Invoke-SagiGoalMacro {
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Invoke-SagiGoalMacro
+function Invoke-SagiSemanticCommand {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)][string]$Command,
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)]$CompanionConfig,
+    [switch]$DryRun
+  )
+
+  switch($Command.ToUpperInvariant()){
+    'SAGI.GOAL.REPLAY.HOME' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME -DryRun:$DryRun }
+    'SAGI.GOAL.REPLAY.AWAY' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY -DryRun:$DryRun }
+    'SAGI.GOAL.HOME' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME -DryRun:$DryRun }
+    'SAGI.GOAL.AWAY' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY -DryRun:$DryRun }
+    default { throw ('Unsupported MATCH ENGINE semantic command: '+$Command) }
+  }
+}
+
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
