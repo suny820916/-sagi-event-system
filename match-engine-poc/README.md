@@ -67,3 +67,15 @@ GOAL V1 不重做图形。直接复用现有 SAGI BROADCAST 的：
 - `GET /api/state`: 200
 - 当前 APEX 可直接作为 GOAL V1 的比赛状态源。
 - 不再扫描旧 8100-8120 Bridge 端口。
+
+
+## DEVICE EXECUTION PHYSICAL PASS — 2026-12-08
+
+Physical validation on the live Windows/vMix workstation:
+
+- PowerShell/HTTP -> Companion -> vMix CAM2: PASS
+- PowerShell/HTTP -> Companion -> vMix RETURN MAIN: PASS
+- PowerShell/HTTP -> Companion -> vMix GRAPHICS ON: PASS
+- PowerShell/HTTP -> Companion -> vMix PLAY LAST REPLAY: PASS
+
+Conclusion: Companion v5.1.4 and the StudioCoast vMix connection are not the current GOAL-macro failure point. The remaining issue is the APEX event/state commit sequence. Device execution is frozen as a verified baseline.
