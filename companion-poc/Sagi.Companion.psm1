@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 
 $script:AllowedVmixFunctions = @(
   'Cut',
+  'CutDirect',
   'ReplayPlayLastEventToOutput',
   'OverlayInput1In',
   'OverlayInput1Out'
