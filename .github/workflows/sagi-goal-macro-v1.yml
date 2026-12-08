@@ -23,6 +23,7 @@ jobs:
           $files=@(
             'match-engine-poc/Sagi.MatchEngine.psm1',
             'match-engine-poc/SELF_TEST.ps1',
+            'match-engine-poc/CHECK_ENV.ps1',
             'match-engine-poc/TEST_GOAL_DRY_RUN.ps1',
             'match-engine-poc/TEST_GOAL_HOME_LIVE.ps1',
             'match-engine-poc/TEST_GOAL_AWAY_LIVE.ps1',
