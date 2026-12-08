@@ -1,0 +1,55 @@
+name: SAGI Goal Macro V1
+
+on:
+  push:
+    branches:
+      - feature/sagi-goal-macro-v1
+    paths:
+      - 'match-engine-poc/**'
+      - 'companion-poc/**'
+      - '.github/workflows/sagi-goal-macro-v1.yml'
+  workflow_dispatch:
+
+jobs:
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse PowerShell
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $files=@(
+            'match-engine-poc/Sagi.MatchEngine.psm1',
+            'match-engine-poc/SELF_TEST.ps1',
+            'match-engine-poc/TEST_GOAL_DRY_RUN.ps1',
+            'match-engine-poc/TEST_GOAL_HOME_LIVE.ps1',
+            'match-engine-poc/TEST_GOAL_AWAY_LIVE.ps1',
+            'companion-poc/Sagi.Companion.psm1'
+          )
+          foreach($file in $files){
+            $tokens=$null;$errors=$null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file),[ref]$tokens,[ref]$errors)
+            if($errors.Count){$errors|Format-List|Out-String|Write-Error}
+          }
+
+      - name: Validate JSON
+        shell: pwsh
+        run: |
+          Get-Content 'match-engine-poc/goal-macro.example.json' -Raw | ConvertFrom-Json | Out-Null
+          Get-Content 'companion-poc/config.example.json' -Raw | ConvertFrom-Json | Out-Null
+
+      - name: Run pure state tests
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File 'match-engine-poc/SELF_TEST.ps1'
+
+      - name: Run dry plan
+        shell: pwsh
+        run: |
+          Copy-Item 'match-engine-poc/goal-macro.example.json' 'match-engine-poc/goal-macro.json'
+          Copy-Item 'companion-poc/config.example.json' 'companion-poc/config.json'
+          $out = pwsh -NoProfile -File 'match-engine-poc/TEST_GOAL_DRY_RUN.ps1'
+          $text = ($out | Out-String)
+          if($text -notmatch '"ok":\s*true'){ throw 'Dry-run did not return ok=true' }
