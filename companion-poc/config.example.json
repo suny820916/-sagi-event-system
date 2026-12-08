@@ -1,0 +1,44 @@
+{
+  "schema": "SAGI_COMPANION_POC_V1",
+  "companionBaseUrl": "http://127.0.0.1:8000",
+  "vmixApiUrl": "http://127.0.0.1:8088/api/",
+  "timeoutMs": 1500,
+  "fallbackToVmix": true,
+  "commands": {
+    "SAGI.CAM.1": {
+      "label": "CAM1",
+      "companion": { "page": 99, "row": 0, "column": 0 },
+      "fallback": { "function": "Cut", "input": "1" }
+    },
+    "SAGI.CAM.2": {
+      "label": "CAM2",
+      "companion": { "page": 99, "row": 0, "column": 1 },
+      "fallback": { "function": "Cut", "input": "2" }
+    },
+    "SAGI.CAM.3": {
+      "label": "CAM3",
+      "companion": { "page": 99, "row": 0, "column": 2 },
+      "fallback": { "function": "Cut", "input": "3" }
+    },
+    "SAGI.REPLAY.PLAY": {
+      "label": "最近回放",
+      "companion": { "page": 99, "row": 0, "column": 3 },
+      "fallback": { "function": "ReplayPlayLastEventToOutput" }
+    },
+    "SAGI.REPLAY.RETURN": {
+      "label": "回主画面",
+      "companion": { "page": 99, "row": 0, "column": 4 },
+      "fallback": { "function": "Cut", "input": "1" }
+    },
+    "SAGI.OVERLAY.TEST.ON": {
+      "label": "测试 Overlay 开",
+      "companion": { "page": 99, "row": 0, "column": 5 },
+      "fallback": null
+    },
+    "SAGI.OVERLAY.TEST.OFF": {
+      "label": "测试 Overlay 关",
+      "companion": { "page": 99, "row": 0, "column": 6 },
+      "fallback": { "function": "OverlayInput1Out" }
+    }
+  }
+}
