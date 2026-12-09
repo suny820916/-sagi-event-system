@@ -1524,12 +1524,9 @@ function Invoke-SagiMatchQuickControl {
   }
 
   if($Action -eq 'EMERGENCY_MAIN'){
-    # Emergency priority: put CAM1 on-air first. Cleanup must never delay the visual rescue.
-    $cam=Invoke-SagiCommand -Config $CompanionConfig -Command 'SAGI.CAM.1'
-    if(-not $cam.ok){throw $cam.error}
-
-    $stopOk=$true;$stopError=''
-    try{$null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayStopEvents' -Channel 'A' -Label 'UTC emergency stop Replay A'}catch{$stopOk=$false;$stopError=$_.Exception.Message}
+    # Use the exact proven-fast replay abort/return path for visible rescue.
+    $abort=Invoke-SagiReplayAbort -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig
+    if(-not $abort.ok){throw 'Emergency return failed.'}
 
     $revision=$null
     try{
@@ -1539,9 +1536,12 @@ function Invoke-SagiMatchQuickControl {
       $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
       $revision=$ack.revision
     }catch{
-      # CAM1 is already safe/on-air; state cleanup is best-effort and must not undo the rescue.
+      # Visible rescue already completed; state cleanup is best-effort only.
     }
-    return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.SAFE.MAIN';revision=$revision;stopOk=$stopOk;stopError=$stopError;cameraRoute=$cam.route}
+    return [pscustomobject]@{
+      ok=$true;dryRun=$false;command='SAGI.SAFE.MAIN';revision=$revision;
+      stopOk=$abort.stopOk;stopError=$abort.stopError;returnRoute=$abort.returnRoute
+    }
   }
 
   $lock=$null
