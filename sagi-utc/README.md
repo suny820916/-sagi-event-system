@@ -304,3 +304,32 @@ UTC 的 `SAGI.GOAL.REPLAY.HOME/AWAY` 在原冻结 GOAL 宏完整结束后，以 
 
 ### 冻结状态
 以上 Replay Workflow 尚需真机验收，因此当前仍属于 **V2.0.1 冻结前增量候选**。
+
+
+## UTC SINGLE-OPERATOR QUICK CONTROLS — PHYSICAL TEST PENDING
+
+以“单人导播 1 秒内完成关键动作”为原则新增快捷控制层，不重构已通过的 GOAL / 事件 / 比分 / 阶段链。
+
+### 底部固定四键
+- 主机位：`SAGI.CAM.1`
+- ★ 精彩时刻：`SAGI.REPLAY.HIGHLIGHT.CAPTURE`，默认生成前 8 秒并直接复制进精彩列表，不立即播出
+- 终止回放：`SAGI.REPLAY.ABORT`，停止 Replay A 并回主画面
+- 紧急回主：`SAGI.SAFE.MAIN`，停止 Replay A、清当前事件图形、切 CAM1；不改比分、时间、比赛阶段
+
+### 回放页
+- 最近裁判回看：`SAGI.REPLAY.REFEREE.LATEST`，直接播放最近一条裁判事件
+- 原有裁判事件列表仍保留，可指定历史事件回看
+
+### 控制页
+- 比分牌显示 / 隐藏：`SAGI.SCOREBOARD.TOGGLE`
+- 清除当前图形：`SAGI.GRAPHICS.CLEAR_CURRENT`，只清 event，不改比分 / 时间 / Replay / 阶段
+- 补时：`SAGI.MATCH.STOPPAGE.SET`，快捷 +1～+5，自定义 0～30，0 表示清除
+- 撤销按钮显示上一条可撤销事件的比赛时间、类型和球员 / 球队，减少误撤销
+
+### 布局原则
+- 手机页面保持四个主 Tab：比赛 / 事件 / 回放 / 控制
+- 补时属于低频控制，默认折叠，避免页面变成长滚屏
+- 设备 CAM1 / CAM2 / CAM3 原控制保留
+- 底部固定快捷层只放比赛中最高频 / 救场动作
+
+以上新增能力尚待真机验收，因此当前继续保持 **V2.0.1 冻结前增量候选**。
