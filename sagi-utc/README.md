@@ -122,3 +122,28 @@ AWAY 一键进球回放全链路 PASS。
 - HOME/AWAY 已验证进球回放顺序不得重构。
 - 后续只允许增量增加：球员卡、黄牌、红牌、换人、比赛阶段、比分回退/纠错等独立语义命令。
 - 不把已独立的球员卡重新绑回一键进球回放。
+
+
+## UTC V1.2 · 独立进球球员卡
+
+新增独立球员卡控制，保持与一键进球回放彻底分离：
+
+`选择主/客队 -> 选择当前 active project 球员 -> 播放 GOAL 球员卡 -> 4.6 秒自动清理`
+
+语义命令：
+- `SAGI.GOAL.CARD.HOME`
+- `SAGI.GOAL.CARD.AWAY`
+
+数据原则：
+- 球员名单直接读取 APEX `/api/projects` 的 `activeProjectId`
+- roster 来自当前项目 `core.teams.HOME/AWAY.roster`
+- 照片复用当前项目 `assets.photos`
+- 不创建第二份球员数据库
+
+安全原则：
+- `displayOnly=true`
+- 不修改比分
+- 不生成 Replay
+- 不切换机位
+- 不回主画面
+- 清理时只清自己的 eventId；若期间出现更新事件则跳过，避免误清真实比赛事件
