@@ -186,7 +186,8 @@ q('#goalCardBtn').onclick=()=>{
   const sel=q('#goalPlayerSelect'),playerId=sel.value;
   if(!playerId){setStatus('请先选择进球队员',true);return}
   const label=sel.options[sel.selectedIndex]?.textContent||'球员';
-  execute('SAGI.GOAL.CARD.'+cardSide,{playerId}).then(()=>{if(!busy)setStatus('球员卡完成 · '+label)});
+  setStatus('准备播放球员卡 · '+label);
+  execute('SAGI.GOAL.CARD.'+cardSide,{playerId});
 };
 
 qa('.command').forEach(btn=>btn.addEventListener('click',()=>{
