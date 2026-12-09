@@ -1673,6 +1673,34 @@ function Invoke-SagiSemanticCommand {
       if($null -eq $Payload -or $null -eq $Payload.PSObject.Properties['seconds']){throw 'seconds is required for SAGI.CLOCK.SET.'}
       return Invoke-SagiClockControl -GoalConfig $GoalConfig -Action SET -Seconds ([int]$Payload.seconds) -DryRun:$DryRun
     }
+    'SAGI.REPLAY.LATEST.PLAY' { return Invoke-SagiReplayLatestPlay -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -DryRun:$DryRun }
+    'SAGI.REPLAY.GENERATE' {
+      $seconds=8
+      if($null -ne $Payload -and $null -ne $Payload.PSObject.Properties['seconds']){$seconds=[int]$Payload.seconds}
+      return Invoke-SagiReplayGenerate -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Seconds $seconds -DryRun:$DryRun
+    }
+    'SAGI.REPLAY.HIGHLIGHT.ADD' { return Invoke-SagiReplayAddHighlight -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -DryRun:$DryRun }
+    'SAGI.REPLAY.HIGHLIGHT.CAPTURE' {
+      $seconds=8
+      if($null -ne $Payload -and $null -ne $Payload.PSObject.Properties['seconds']){$seconds=[int]$Payload.seconds}
+      return Invoke-SagiReplayCaptureHighlight -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Seconds $seconds -DryRun:$DryRun
+    }
+    'SAGI.REPLAY.ABORT' { return Invoke-SagiReplayAbort -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -DryRun:$DryRun }
+    'SAGI.REPLAY.REFEREE.MARK' { return Invoke-SagiRefereeReplayMark -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -DryRun:$DryRun }
+    'SAGI.REPLAY.REFEREE.PLAY' {
+      if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.markerId)){throw 'markerId is required for SAGI.REPLAY.REFEREE.PLAY.'}
+      return Invoke-SagiRefereeReplayPlay -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -MarkerId ([string]$Payload.markerId) -DryRun:$DryRun
+    }
+    'SAGI.REPLAY.REFEREE.LATEST' { return Invoke-SagiLatestRefereeReplay -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -DryRun:$DryRun }
+    'SAGI.REPLAY.HIGHLIGHTS.HALF' { return Invoke-SagiHighlightsPlay -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Mode HALF -DryRun:$DryRun }
+    'SAGI.REPLAY.HIGHLIGHTS.FULL' { return Invoke-SagiHighlightsPlay -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Mode FULL -DryRun:$DryRun }
+    'SAGI.SCOREBOARD.TOGGLE' { return Invoke-SagiMatchQuickControl -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Action SCOREBOARD_TOGGLE -DryRun:$DryRun }
+    'SAGI.GRAPHICS.CLEAR_CURRENT' { return Invoke-SagiMatchQuickControl -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Action CLEAR_GRAPHICS -DryRun:$DryRun }
+    'SAGI.SAFE.MAIN' { return Invoke-SagiMatchQuickControl -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Action EMERGENCY_MAIN -DryRun:$DryRun }
+    'SAGI.MATCH.STOPPAGE.SET' {
+      if($null -eq $Payload -or $null -eq $Payload.PSObject.Properties['minutes']){throw 'minutes is required for SAGI.MATCH.STOPPAGE.SET.'}
+      return Invoke-SagiMatchQuickControl -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Action STOPPAGE_SET -Minutes ([int]$Payload.minutes) -DryRun:$DryRun
+    }
     'SAGI.SCORE.HOME.PLUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side HOME -Delta 1 -DryRun:$DryRun }
     'SAGI.SCORE.HOME.MINUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side HOME -Delta -1 -DryRun:$DryRun }
     'SAGI.SCORE.AWAY.PLUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side AWAY -Delta 1 -DryRun:$DryRun }
