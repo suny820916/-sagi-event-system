@@ -130,7 +130,7 @@ jobs:
             if($m -notmatch [regex]::Escape($token)){ throw "Player-card MATCH ENGINE contract missing: $token" }
           }
           $server = Get-Content 'sagi-utc/Start-SagiUtcPanel.ps1' -Raw
-          foreach($token in @('/api/players','SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY','playerId')){
+          foreach($token in @('/api/players','SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY','Invoke-SagiSemanticCommand','-Payload $req')){
             if($server -notmatch [regex]::Escape($token)){ throw "Player-card UTC server contract missing: $token" }
           }
 
