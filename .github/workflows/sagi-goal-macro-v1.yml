@@ -31,7 +31,8 @@ jobs:
             'companion-poc/Sagi.Companion.psm1',
             'sagi-utc/Invoke-SagiUtcCommand.ps1',
             'sagi-utc/TEST_UTC_HOME_DRY_RUN.ps1',
-            'sagi-utc/TEST_UTC_HOME_LIVE.ps1'
+            'sagi-utc/TEST_UTC_HOME_LIVE.ps1',
+            'sagi-utc/TEST_UTC_HOME_UNDO.ps1'
           )
           foreach($file in $files){
             $tokens=$null;$errors=$null
