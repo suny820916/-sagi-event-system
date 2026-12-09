@@ -191,3 +191,15 @@ CI run #51:
 - Independent GOAL player-card contract PASS
 - UTC phase-2 match semantics PASS
 - Dry plan PASS
+
+
+## UTC V2.0.1 PHYSICAL TEST — GROUP A PASS
+
+基础控制集中真机验收：
+- 主机位 CAM1：PASS
+- 2号机位 CAM2：PASS
+- 3号机位 CAM3：PASS
+- 回主画面：PASS
+- 最近回放：PASS
+
+结论：手机 UTC V2.0.1 → Companion → vMix 基础设备控制链全部实机通过。
