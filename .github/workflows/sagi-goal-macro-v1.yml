@@ -59,12 +59,15 @@ jobs:
           $required = @(
             'SAGI.GOAL.REPLAY.HOME',
             'SAGI.GOAL.REPLAY.AWAY',
+            'SAGI.GOAL.CARD.HOME',
+            'SAGI.GOAL.CARD.AWAY',
             'SAGI.CAM.1',
             'SAGI.CAM.2',
             'SAGI.CAM.3',
             'SAGI.REPLAY.PLAY',
             'SAGI.REPLAY.RETURN',
             '/api/status',
+            '/api/players',
             '/api/command'
           )
           foreach($token in $required){
@@ -74,6 +77,26 @@ jobs:
           foreach($token in $required){
             if($token -like '/api/*' -and $server -notmatch [regex]::Escape($token)){ throw "UTC server missing route: $token" }
             if($token -like 'SAGI.*' -and $server -notmatch [regex]::Escape($token)){ throw "UTC server missing command allowlist: $token" }
+          }
+
+      - name: Validate independent GOAL player-card contract
+        shell: pwsh
+        run: |
+          $m = Get-Content 'match-engine-poc/Sagi.MatchEngine.psm1' -Raw
+          foreach($token in @(
+            'function Get-SagiActiveMatchProject',
+            'function Get-SagiProjectRoster',
+            'function Invoke-SagiGoalPlayerCard',
+            "displayOnly=$true",
+            'SAGI.GOAL.CARD.HOME',
+            'SAGI.GOAL.CARD.AWAY',
+            'GOAL player card safety check failed: score changed unexpectedly.'
+          )){
+            if($m -notmatch [regex]::Escape($token)){ throw "Player-card MATCH ENGINE contract missing: $token" }
+          }
+          $server = Get-Content 'sagi-utc/Start-SagiUtcPanel.ps1' -Raw
+          foreach($token in @('/api/players','SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY','playerId')){
+            if($server -notmatch [regex]::Escape($token)){ throw "Player-card UTC server contract missing: $token" }
           }
 
       - name: Run dry plan
