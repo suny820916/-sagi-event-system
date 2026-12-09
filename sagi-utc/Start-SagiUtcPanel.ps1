@@ -130,6 +130,21 @@ try{
           try{$clockSeconds=[int][math]::Floor((Get-SagiClockSeconds -State $state))}catch{}
           try{$clockRunning=[bool]$state.clock.running}catch{try{$clockRunning=[bool]$state.clockRunning}catch{}}
           $clockText=('{0:D2}:{1:D2}' -f ([int][math]::Floor($clockSeconds/60)),([int]($clockSeconds%60)))
+          $scoreboardVisible=$false;$stoppageTime=''
+          try{$scoreboardVisible=[bool]$state.scoreboardVisible}catch{}
+          try{$stoppageTime=[string]$state.stoppageTime}catch{}
+          $undoAvailable=$false;$undoType='';$undoAt='';$undoTeam='';$undoPlayer=''
+          try{
+            $log=@($state.eventLog)
+            if($log.Count -gt 0){
+              $undoAvailable=$true
+              $ev=$log[0].event
+              $undoType=[string]$ev.type
+              $undoAt=[string]$ev.at
+              $undoTeam=[string]$ev.team
+              try{$undoPlayer=[string]$ev.player.name}catch{}
+            }
+          }catch{}
           $replayMarkers=@()
           $highlightCount=0;$refereeCount=0
           try{
@@ -155,6 +170,8 @@ try{
             home=$homeName;away=$awayName;homeScore=[int]$state.homeScore;awayScore=[int]$state.awayScore;
             period=$period;homeRedCards=$homeRed;awayRedCards=$awayRed;
             clockSeconds=$clockSeconds;clockRunning=$clockRunning;clockText=$clockText;
+            scoreboardVisible=$scoreboardVisible;stoppageTime=$stoppageTime;
+            undoAvailable=$undoAvailable;undoType=$undoType;undoAt=$undoAt;undoTeam=$undoTeam;undoPlayer=$undoPlayer;
             replayMarkers=$replayMarkers;highlightCount=$highlightCount;refereeCount=$refereeCount;
             revision=[long]$state.revision
           }
@@ -200,9 +217,11 @@ try{
             'SAGI.SUB.HOME','SAGI.SUB.AWAY',
             'SAGI.MATCH.HALF_TIME','SAGI.MATCH.FULL_TIME','SAGI.MATCH.PERIOD.NEXT',
             'SAGI.CLOCK.START','SAGI.CLOCK.PAUSE','SAGI.CLOCK.RESET','SAGI.CLOCK.SET',
-            'SAGI.REPLAY.LATEST.PLAY','SAGI.REPLAY.GENERATE','SAGI.REPLAY.HIGHLIGHT.ADD',
-            'SAGI.REPLAY.REFEREE.MARK','SAGI.REPLAY.REFEREE.PLAY',
+            'SAGI.REPLAY.LATEST.PLAY','SAGI.REPLAY.GENERATE','SAGI.REPLAY.HIGHLIGHT.ADD','SAGI.REPLAY.HIGHLIGHT.CAPTURE',
+            'SAGI.REPLAY.ABORT',
+            'SAGI.REPLAY.REFEREE.MARK','SAGI.REPLAY.REFEREE.PLAY','SAGI.REPLAY.REFEREE.LATEST',
             'SAGI.REPLAY.HIGHLIGHTS.HALF','SAGI.REPLAY.HIGHLIGHTS.FULL',
+            'SAGI.SCOREBOARD.TOGGLE','SAGI.GRAPHICS.CLEAR_CURRENT','SAGI.SAFE.MAIN','SAGI.MATCH.STOPPAGE.SET',
             'SAGI.SCORE.HOME.PLUS','SAGI.SCORE.HOME.MINUS','SAGI.SCORE.AWAY.PLUS','SAGI.SCORE.AWAY.MINUS',
             'SAGI.EVENT.UNDO_LAST',
             'SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN'
