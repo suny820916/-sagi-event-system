@@ -148,7 +148,7 @@ try{
           $replayMarkers=@()
           $highlightCount=0;$refereeCount=0
           try{
-            foreach($m in @($state.replayMarkers)){
+            foreach($m in @($state.sagiReplayWorkflowMarkers)){
               $bound=$false;$highlight=$false;$referee=$false
               try{$bound=[bool]$m.videoBound}catch{}
               try{$highlight=[bool]$m.highlight}catch{}
