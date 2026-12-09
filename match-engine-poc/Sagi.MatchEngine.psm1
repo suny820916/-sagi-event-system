@@ -124,7 +124,7 @@ function Invoke-SagiVmixReplayDirect {
     'ReplayStartRecording','ReplayLive','ReplayMarkInOutLive',
     'ReplaySetLastEventText','ReplayCopyLastEvent',
     'ReplaySelectChannelA','ReplaySelectEvents1','ReplaySelectEvents19','ReplaySelectEvents20',
-    'ReplayPlayAllEventsToOutput','ReplayPlayEventToOutput',
+    'ReplayPlayAllEventsToOutput','ReplayPlayEventToOutput','ReplayPlayLastEventToOutput',
     'ReplayStopEvents'
   )
   if(-not ($allowed -contains $FunctionName)){throw ('Blocked SAGI replay function: '+$FunctionName)}
@@ -299,6 +299,64 @@ function Invoke-SagiReplayGenerate {
     $saved=Add-SagiReplayWorkflowMarker -BridgeBaseUrl $bridge -Marker $marker
     return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.REPLAY.GENERATE';seconds=$Seconds;marker=$marker;revision=$saved.revision}
   }finally{Exit-SagiGoalLock $lock}
+}
+
+function Invoke-SagiReplayCaptureHighlight {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)]$CompanionConfig,
+    [int]$Seconds=8,
+    [switch]$DryRun
+  )
+  if(-not (@(5,8,12) -contains $Seconds)){$Seconds=8}
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.REPLAY.HIGHLIGHT.CAPTURE';seconds=$Seconds}}
+  $generated=Invoke-SagiReplayGenerate -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Seconds $Seconds
+  if(-not $generated.ok){return $generated}
+  $highlight=Invoke-SagiReplayAddHighlight -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig
+  return [pscustomobject]@{
+    ok=$true;dryRun=$false;command='SAGI.REPLAY.HIGHLIGHT.CAPTURE';seconds=$Seconds;
+    marker=$generated.marker;highlightMarkerId=$highlight.markerId;listIndex=$highlight.listIndex
+  }
+}
+
+function Invoke-SagiReplayAbort {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)]$CompanionConfig,
+    [switch]$DryRun
+  )
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.REPLAY.ABORT'}}
+  $stopOk=$true;$stopError=''
+  try{$null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayStopEvents' -Channel 'A' -Label 'UTC abort Replay A'}catch{$stopOk=$false;$stopError=$_.Exception.Message}
+  $ret=Invoke-SagiCommand -Config $CompanionConfig -Command ([string]$GoalConfig.commands.return)
+  if(-not $ret.ok){throw $ret.error}
+  return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.REPLAY.ABORT';stopOk=$stopOk;stopError=$stopError;returnRoute=$ret.route}
+}
+
+function Invoke-SagiLatestRefereeReplay {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)]$CompanionConfig,
+    [switch]$DryRun
+  )
+  $cfg=Get-SagiReplayWorkflowConfig -GoalConfig $GoalConfig
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  $latest=$null
+  try{
+    foreach($m in @($state.replayMarkers)){
+      if((Test-SagiReplayMarkerFlag -Marker $m -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $m -Name 'referee')){$latest=$m;break}
+    }
+  }catch{}
+  if($null -eq $latest){throw 'No referee replay event is available.'}
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.REPLAY.REFEREE.LATEST';markerId=[string]$latest.id}}
+  $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName $cfg.refereeSelectFunction -Channel 'A' -Label 'select SAGI referee list'
+  $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplaySelectChannelA' -Label 'select replay A'
+  $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayPlayLastEventToOutput' -Channel 'A' -Label 'play latest referee event'
+  return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.REPLAY.REFEREE.LATEST';markerId=[string]$latest.id;at=[string]$latest.at}
 }
 
 function Invoke-SagiReplayAddHighlight {
@@ -1443,6 +1501,70 @@ function Invoke-SagiScoreCorrection {
   }finally{Exit-SagiGoalLock $lock}
 }
 
+function Invoke-SagiMatchQuickControl {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)]$CompanionConfig,
+    [Parameter(Mandatory=$true)][ValidateSet('SCOREBOARD_TOGGLE','CLEAR_GRAPHICS','EMERGENCY_MAIN','STOPPAGE_SET')][string]$Action,
+    [Nullable[int]]$Minutes=$null,
+    [switch]$DryRun
+  )
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+
+  if($Action -eq 'STOPPAGE_SET'){
+    if($null -eq $Minutes){throw 'minutes is required for stoppage time.'}
+    if([int]$Minutes -lt 0 -or [int]$Minutes -gt 30){throw 'Stoppage time must be between 0 and 30 minutes.'}
+  }
+
+  if($DryRun){
+    return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.QUICK.'+$Action);minutes=if($null -eq $Minutes){$null}else{[int]$Minutes}}
+  }
+
+  if($Action -eq 'EMERGENCY_MAIN'){
+    $stopOk=$true;$stopError=''
+    try{$null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayStopEvents' -Channel 'A' -Label 'UTC emergency stop Replay A'}catch{$stopOk=$false;$stopError=$_.Exception.Message}
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $next=Copy-SagiJsonObject $fresh
+    Set-SagiProperty -Object $next -Name 'event' -Value $null
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    $cam=Invoke-SagiCommand -Config $CompanionConfig -Command 'SAGI.CAM.1'
+    if(-not $cam.ok){throw $cam.error}
+    return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.SAFE.MAIN';revision=$ack.revision;stopOk=$stopOk;stopError=$stopError;cameraRoute=$cam.route}
+  }
+
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $next=Copy-SagiJsonObject $fresh
+    if($Action -eq 'SCOREBOARD_TOGGLE'){
+      $visible=$false
+      try{$visible=[bool]$fresh.scoreboardVisible}catch{}
+      Set-SagiProperty -Object $next -Name 'scoreboardVisible' -Value (-not $visible)
+    }elseif($Action -eq 'CLEAR_GRAPHICS'){
+      Set-SagiProperty -Object $next -Name 'event' -Value $null
+    }elseif($Action -eq 'STOPPAGE_SET'){
+      $text=if([int]$Minutes -le 0){''}else{[string][int]$Minutes}
+      Set-SagiProperty -Object $next -Name 'stoppageTime' -Value $text
+    }
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    $result=[ordered]@{ok=$true;dryRun=$false;revision=$ack.revision}
+    if($Action -eq 'SCOREBOARD_TOGGLE'){
+      $result.command='SAGI.SCOREBOARD.TOGGLE'
+      $result.visible=[bool]$next.scoreboardVisible
+    }elseif($Action -eq 'CLEAR_GRAPHICS'){
+      $result.command='SAGI.GRAPHICS.CLEAR_CURRENT'
+    }else{
+      $result.command='SAGI.MATCH.STOPPAGE.SET'
+      $result.minutes=[int]$Minutes
+      $result.stoppageTime=[string]$next.stoppageTime
+    }
+    return [pscustomobject]$result
+  }finally{Exit-SagiGoalLock $lock}
+}
+
 function Invoke-SagiUndoLastEvent {
   [CmdletBinding()]
   param([Parameter(Mandatory=$true)]$GoalConfig,[switch]$DryRun)
@@ -1562,4 +1684,4 @@ function Invoke-SagiSemanticCommand {
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayLatestPlay,Invoke-SagiReplayGenerate,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiHighlightsPlay,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayLatestPlay,Invoke-SagiReplayGenerate,Invoke-SagiReplayCaptureHighlight,Invoke-SagiReplayAbort,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiLatestRefereeReplay,Invoke-SagiHighlightsPlay,Invoke-SagiMatchQuickControl,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
