@@ -215,10 +215,10 @@ function Add-SagiReplayWorkflowMarker {
   $fresh=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
   $next=Copy-SagiJsonObject $fresh
   $list=@()
-  try{if($null -ne $next.replayMarkers){$list=@($next.replayMarkers)}}catch{}
+  try{if($null -ne $next.sagiReplayWorkflowMarkers){$list=@($next.sagiReplayWorkflowMarkers)}}catch{}
   $merged=@($Marker)+@($list)
   if($merged.Count -gt 80){$merged=@($merged|Select-Object -First 80)}
-  Set-SagiProperty -Object $next -Name 'replayMarkers' -Value $merged
+  Set-SagiProperty -Object $next -Name 'sagiReplayWorkflowMarkers' -Value $merged
   $ack=Publish-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl -State $next
   return [pscustomobject]@{marker=$Marker;revision=$ack.revision}
 }
@@ -231,7 +231,7 @@ function Set-SagiReplayMarkerHighlight {
   $fresh=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
   $next=Copy-SagiJsonObject $fresh
   $list=@()
-  try{$list=@($next.replayMarkers)}catch{}
+  try{$list=@($next.sagiReplayWorkflowMarkers)}catch{}
   $found=$false
   foreach($m in $list){
     if([string]$m.id -eq $MarkerId){
@@ -242,7 +242,7 @@ function Set-SagiReplayMarkerHighlight {
     }
   }
   if(-not $found){throw ('Replay marker not found: '+$MarkerId)}
-  Set-SagiProperty -Object $next -Name 'replayMarkers' -Value $list
+  Set-SagiProperty -Object $next -Name 'sagiReplayWorkflowMarkers' -Value $list
   $ack=Publish-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl -State $next
   return $ack
 }
@@ -250,7 +250,7 @@ function Set-SagiReplayMarkerHighlight {
 function Get-SagiLatestReplayWorkflowMarker {
   param($State)
   try{
-    foreach($m in @($State.replayMarkers)){
+    foreach($m in @($State.sagiReplayWorkflowMarkers)){
       $bound=$false
       try{$bound=[bool]$m.videoBound}catch{}
       if($bound){return $m}
@@ -349,7 +349,7 @@ function Invoke-SagiLatestRefereeReplay {
   $state=Get-SagiMatchday -BridgeBaseUrl $bridge
   $latest=$null
   try{
-    foreach($m in @($state.replayMarkers)){
+    foreach($m in @($state.sagiReplayWorkflowMarkers)){
       if((Test-SagiReplayMarkerFlag -Marker $m -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $m -Name 'referee')){$latest=$m;break}
     }
   }catch{}
@@ -424,7 +424,7 @@ function Invoke-SagiRefereeReplayPlay {
   $bridge=Resolve-SagiBridge -Config $GoalConfig
   $state=Get-SagiMatchday -BridgeBaseUrl $bridge
   $refs=@()
-  try{$refs=@($state.replayMarkers|Where-Object{(Test-SagiReplayMarkerFlag -Marker $_ -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $_ -Name 'referee')})}catch{}
+  try{$refs=@($state.sagiReplayWorkflowMarkers|Where-Object{(Test-SagiReplayMarkerFlag -Marker $_ -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $_ -Name 'referee')})}catch{}
   $index=-1
   for($i=0;$i -lt $refs.Count;$i++){if([string]$refs[$i].id -eq $MarkerId){$index=$i;break}}
   if($index -lt 0){throw 'Referee replay marker not found.'}
@@ -447,7 +447,7 @@ function Invoke-SagiHighlightsPlay {
   $bridge=Resolve-SagiBridge -Config $GoalConfig
   $state=Get-SagiMatchday -BridgeBaseUrl $bridge
   $count=0
-  try{$count=@($state.replayMarkers|Where-Object{(Test-SagiReplayMarkerFlag -Marker $_ -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $_ -Name 'highlight')}).Count}catch{}
+  try{$count=@($state.sagiReplayWorkflowMarkers|Where-Object{(Test-SagiReplayMarkerFlag -Marker $_ -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $_ -Name 'highlight')}).Count}catch{}
   if($count -le 0){throw 'No highlight replay events are available.'}
   $cmd=if($Mode -eq 'HALF'){'SAGI.REPLAY.HIGHLIGHTS.HALF'}else{'SAGI.REPLAY.HIGHLIGHTS.FULL'}
   if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command=$cmd;count=$count;listIndex=$cfg.highlightListIndex}}
