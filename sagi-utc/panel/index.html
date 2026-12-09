@@ -27,6 +27,9 @@ body{min-height:100dvh;overflow:hidden}
 .goal .big{font-size:17px}.goal.home .big{color:#f0d58b}.goal.away .big{color:#8dc8ff}
 .section{display:flex;align-items:center;justify-content:space-between;margin-top:1px}.label{font-size:9px;color:var(--muted);font-weight:850;letter-spacing:.08em}.state{font-size:9px;color:var(--ok)}
 .cams{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cams .btn{text-align:center;align-items:center;min-height:58px;padding:8px}.cams strong{font-size:14px}
+.playerCard{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:8px;display:flex;flex-direction:column;gap:7px}
+.sideTabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sideTab{border:1px solid #333;background:#0c0c0c;color:#999;border-radius:10px;padding:7px 6px;font-size:10px;font-weight:850}.sideTab.active{border-color:#765f2c;color:#f0d58b;background:#1b170e}
+.playerLine{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:7px}.playerSelect{width:100%;min-width:0;border:1px solid #353535;border-radius:11px;background:#090909;color:#eee;padding:10px;font-size:12px}.cardBtn{border:1px solid #604e2c;border-radius:11px;background:linear-gradient(135deg,#211b0f,#121212);color:#e9cd80;font-weight:900;font-size:11px}
 .bottom{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bottom .btn{min-height:58px}.return{border-color:#3a4a3f}.replay{border-color:#4b3c55}
 .spacer{flex:1;min-height:1px}
 .status{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:9px 10px;min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px}.statusText{font-size:10px;color:#c7c7c7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.statusText.bad{color:var(--bad)}.spinner{display:none;width:14px;height:14px;border:2px solid #444;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;flex:0 0 auto}.busy .spinner{display:block}@keyframes spin{to{transform:rotate(360deg)}}
@@ -47,7 +50,7 @@ body{min-height:100dvh;overflow:hidden}
       <div id="score" class="scoreline">– : –</div>
       <div id="awayName" class="team away">客队</div>
     </div>
-    <div class="meta"><span id="revision">APEX --</span><span>UTC V1 · MATCH ENGINE</span></div>
+    <div class="meta"><span id="revision">APEX --</span><span>UTC V1.2 · MATCH ENGINE</span></div>
   </section>
 
   <div class="goalrow">
@@ -57,6 +60,18 @@ body{min-height:100dvh;overflow:hidden}
     <button class="btn goal away command" data-command="SAGI.GOAL.REPLAY.AWAY" data-confirm="客队进球+回放">
       <span class="big">客队 +1 · GOAL</span><small>生成回放 → 动画 → 回放 → 回主</small>
     </button>
+  </div>
+
+  <div class="section"><span class="label">GOAL PLAYER CARD</span><span class="state">独立 · 不改比分</span></div>
+  <div class="playerCard">
+    <div class="sideTabs">
+      <button id="cardHome" class="sideTab active" type="button">主队球员</button>
+      <button id="cardAway" class="sideTab" type="button">客队球员</button>
+    </div>
+    <div class="playerLine">
+      <select id="goalPlayerSelect" class="playerSelect"><option value="">读取球员名单…</option></select>
+      <button id="goalCardBtn" class="cardBtn" type="button">播放球员卡</button>
+    </div>
   </div>
 
   <div class="section"><span class="label">CAMERAS</span><span class="state">高频机位</span></div>
@@ -86,11 +101,13 @@ body{min-height:100dvh;overflow:hidden}
 
 <script>
 const q=s=>document.querySelector(s), qa=s=>Array.from(document.querySelectorAll(s));
-let pending=null,busy=false;
+let pending=null,busy=false,cardSide='HOME',lastFixture='',playersLoadedSide='';
 
 function setBusy(v,msg){
   busy=v; q('#app').classList.toggle('busy',v);
   qa('.command').forEach(b=>b.disabled=v);
+  q('#goalCardBtn').disabled=v;
+  q('#goalPlayerSelect').disabled=v;
   if(msg) setStatus(msg,false);
 }
 function setStatus(msg,bad=false){
@@ -111,6 +128,8 @@ async function refresh(){
     q('#awayName').textContent=s.away||'客队';
     q('#score').textContent=(s.homeScore??0)+' : '+(s.awayScore??0);
     q('#revision').textContent='APEX '+(s.revision??'--');
+    const fixture=(s.home||'')+'|'+(s.away||'');
+    if(fixture!==lastFixture){lastFixture=fixture;playersLoadedSide='';loadPlayers(cardSide)}
     const ok=!!(s.apex&&s.companion&&s.vmix);
     q('#healthDot').classList.toggle('ok',ok);
     q('#healthText').textContent=ok?'全部在线':'连接异常';
@@ -120,11 +139,11 @@ async function refresh(){
     setStatus(e.message,true);
   }
 }
-async function execute(command){
+async function execute(command,payload={}){
   setBusy(true,'正在执行 '+command+' …');
   const started=Date.now();
   try{
-    const data=await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command})});
+    const data=await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,...payload})});
     const ms=Date.now()-started;
     setStatus('完成 · '+command+' · '+(data.route||data.command||'OK')+' · '+ms+'ms');
   }catch(e){
@@ -133,6 +152,43 @@ async function execute(command){
     setBusy(false); setTimeout(refresh,220);
   }
 }
+async function loadPlayers(side){
+  cardSide=side;
+  q('#cardHome').classList.toggle('active',side==='HOME');
+  q('#cardAway').classList.toggle('active',side==='AWAY');
+  const sel=q('#goalPlayerSelect');
+  sel.innerHTML='<option value="">读取球员名单…</option>';
+  try{
+    const data=await api('/api/players?side='+encodeURIComponent(side));
+    const players=Array.isArray(data.players)?data.players:[];
+    sel.innerHTML='';
+    if(!players.length){
+      sel.innerHTML='<option value="">当前球队没有球员</option>';
+    }else{
+      players.forEach(p=>{
+        const o=document.createElement('option');
+        o.value=p.id;
+        const squad=p.squadType==='SUB'?'替补':'首发';
+        o.textContent='#'+(p.number||'--')+' '+(p.name||'未命名')+' · '+squad;
+        sel.appendChild(o);
+      });
+    }
+    playersLoadedSide=side;
+  }catch(e){
+    sel.innerHTML='<option value="">名单读取失败</option>';
+    setStatus('球员名单读取失败 · '+e.message,true);
+  }
+}
+q('#cardHome').onclick=()=>{if(!busy)loadPlayers('HOME')};
+q('#cardAway').onclick=()=>{if(!busy)loadPlayers('AWAY')};
+q('#goalCardBtn').onclick=()=>{
+  if(busy)return;
+  const sel=q('#goalPlayerSelect'),playerId=sel.value;
+  if(!playerId){setStatus('请先选择进球队员',true);return}
+  const label=sel.options[sel.selectedIndex]?.textContent||'球员';
+  execute('SAGI.GOAL.CARD.'+cardSide,{playerId}).then(()=>{if(!busy)setStatus('球员卡完成 · '+label)});
+};
+
 qa('.command').forEach(btn=>btn.addEventListener('click',()=>{
   if(busy)return;
   const cmd=btn.dataset.command;
@@ -143,7 +199,7 @@ qa('.command').forEach(btn=>btn.addEventListener('click',()=>{
 }));
 q('#cancelBtn').onclick=()=>{pending=null;q('#confirm').classList.remove('open')};
 q('#confirmBtn').onclick=()=>{const c=pending;pending=null;q('#confirm').classList.remove('open');if(c)execute(c)};
-refresh(); setInterval(refresh,1500);
+refresh(); loadPlayers('HOME'); setInterval(refresh,1500);
 </script>
 </body>
 </html>
