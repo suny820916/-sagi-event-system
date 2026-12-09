@@ -123,7 +123,7 @@ function Invoke-SagiVmixReplayDirect {
   $allowed=@(
     'ReplayStartRecording','ReplayLive','ReplayMarkInOutLive',
     'ReplaySetLastEventText','ReplayCopyLastEvent',
-    'ReplaySelectChannelA','ReplaySelectEvents19','ReplaySelectEvents20',
+    'ReplaySelectChannelA','ReplaySelectEvents1','ReplaySelectEvents19','ReplaySelectEvents20',
     'ReplayPlayAllEventsToOutput','ReplayPlayEventToOutput',
     'ReplayStopEvents'
   )
@@ -166,6 +166,15 @@ function Get-SagiReplayWorkflowConfig {
     highlightSelectFunction=('ReplaySelectEvents'+[string]($highlightListIndex+1))
     refereeSelectFunction=('ReplaySelectEvents'+[string]($refereeListIndex+1))
   }
+}
+
+function Test-SagiReplayMarkerFlag {
+  param($Marker,[Parameter(Mandatory=$true)][string]$Name)
+  try{
+    $p=$Marker.PSObject.Properties[$Name]
+    if($null -eq $p){return $false}
+    return [bool]$p.Value
+  }catch{return $false}
 }
 
 function New-SagiReplayWorkflowMarker {
@@ -248,6 +257,21 @@ function Get-SagiLatestReplayWorkflowMarker {
   return $null
 }
 
+function Invoke-SagiReplayLatestPlay {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)]$CompanionConfig,
+    [switch]$DryRun
+  )
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.REPLAY.LATEST.PLAY'}}
+  $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplaySelectEvents1' -Channel 'A' -Label 'select normal replay list'
+  $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplaySelectChannelA' -Label 'select replay A'
+  $r=Invoke-SagiCommand -Config $CompanionConfig -Command ([string]$GoalConfig.commands.replay)
+  if(-not $r.ok){throw $r.error}
+  return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.REPLAY.LATEST.PLAY';route=$r.route}
+}
+
 function Invoke-SagiReplayGenerate {
   [CmdletBinding()]
   param(
@@ -263,6 +287,7 @@ function Invoke-SagiReplayGenerate {
   $lock=$null
   try{
     $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplaySelectEvents1' -Channel 'A' -Label 'select normal replay list'
     $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayStartRecording' -Label 'UTC manual replay recording'
     Start-Sleep -Milliseconds 120
     $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayLive' -Label 'UTC manual replay live'
@@ -312,6 +337,7 @@ function Invoke-SagiRefereeReplayMark {
   $lock=$null
   try{
     $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplaySelectEvents1' -Channel 'A' -Label 'select normal replay list'
     $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayStartRecording' -Label 'referee replay recording'
     Start-Sleep -Milliseconds 120
     $null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayLive' -Label 'referee replay live'
@@ -338,7 +364,7 @@ function Invoke-SagiRefereeReplayPlay {
   $bridge=Resolve-SagiBridge -Config $GoalConfig
   $state=Get-SagiMatchday -BridgeBaseUrl $bridge
   $refs=@()
-  try{$refs=@($state.replayMarkers|Where-Object{([bool]$_.videoBound) -and ([bool]$_.referee)})}catch{}
+  try{$refs=@($state.replayMarkers|Where-Object{(Test-SagiReplayMarkerFlag -Marker $_ -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $_ -Name 'referee')})}catch{}
   $index=-1
   for($i=0;$i -lt $refs.Count;$i++){if([string]$refs[$i].id -eq $MarkerId){$index=$i;break}}
   if($index -lt 0){throw 'Referee replay marker not found.'}
@@ -361,7 +387,7 @@ function Invoke-SagiHighlightsPlay {
   $bridge=Resolve-SagiBridge -Config $GoalConfig
   $state=Get-SagiMatchday -BridgeBaseUrl $bridge
   $count=0
-  try{$count=@($state.replayMarkers|Where-Object{([bool]$_.videoBound) -and ([bool]$_.highlight)}).Count}catch{}
+  try{$count=@($state.replayMarkers|Where-Object{(Test-SagiReplayMarkerFlag -Marker $_ -Name 'videoBound') -and (Test-SagiReplayMarkerFlag -Marker $_ -Name 'highlight')}).Count}catch{}
   if($count -le 0){throw 'No highlight replay events are available.'}
   $cmd=if($Mode -eq 'HALF'){'SAGI.REPLAY.HIGHLIGHTS.HALF'}else{'SAGI.REPLAY.HIGHLIGHTS.FULL'}
   if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command=$cmd;count=$count;listIndex=$cfg.highlightListIndex}}
@@ -1466,6 +1492,7 @@ function Invoke-SagiSemanticCommand {
   $cmd=$Command.ToUpperInvariant()
   switch($cmd){
     'SAGI.GOAL.REPLAY.HOME' {
+      if(-not $DryRun){try{$null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplaySelectEvents1' -Channel 'A' -Label 'select normal replay list before frozen GOAL macro'}catch{}}
       $r=Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME -DryRun:$DryRun
       if($r.ok -and -not $DryRun){
         try{$h=Add-SagiGoalReplayToHighlightsBestEffort -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME;Set-SagiProperty -Object $r -Name 'highlightAutoOk' -Value $true;Set-SagiProperty -Object $r -Name 'highlightMarkerId' -Value ([string]$h.marker.id)}
@@ -1474,6 +1501,7 @@ function Invoke-SagiSemanticCommand {
       return $r
     }
     'SAGI.GOAL.REPLAY.AWAY' {
+      if(-not $DryRun){try{$null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplaySelectEvents1' -Channel 'A' -Label 'select normal replay list before frozen GOAL macro'}catch{}}
       $r=Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY -DryRun:$DryRun
       if($r.ok -and -not $DryRun){
         try{$h=Add-SagiGoalReplayToHighlightsBestEffort -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY;Set-SagiProperty -Object $r -Name 'highlightAutoOk' -Value $true;Set-SagiProperty -Object $r -Name 'highlightMarkerId' -Value ([string]$h.marker.id)}
@@ -1534,4 +1562,4 @@ function Invoke-SagiSemanticCommand {
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayGenerate,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiHighlightsPlay,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayLatestPlay,Invoke-SagiReplayGenerate,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiHighlightsPlay,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
