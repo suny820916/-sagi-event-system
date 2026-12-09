@@ -203,3 +203,62 @@ CI run #51:
 - 最近回放：PASS
 
 结论：手机 UTC V2.0.1 → Companion → vMix 基础设备控制链全部实机通过。
+
+
+
+## UTC V2.0.1 PHYSICAL TEST — FULL SYSTEM PASS
+
+2026-12-09，UTC V2.0.1 完成集中真机联合验收。
+
+### 已通过功能
+- 主机位 CAM1：PASS
+- 2号机位 CAM2：PASS
+- 3号机位 CAM3：PASS
+- 最近回放：PASS
+- 回主画面：PASS
+- HOME 一键进球回放：PASS
+- AWAY 一键进球回放：PASS
+- 独立 GOAL 球员卡：PASS
+- 黄牌球员图形：PASS
+- 红牌球员图形 + 红牌计数：PASS
+- 换人图形：PASS
+- 半场图形：PASS
+- 全场图形：PASS
+- 比赛阶段切换：PASS
+- 手机 UTC 与 RC2 / vMix 比分牌阶段同步：PASS
+- HOME 比分 +1 / -1 安全纠错：PASS
+- AWAY 比分 +1 / -1 安全纠错：PASS
+- 撤销上一比赛事件：PASS
+
+### 本轮修复
+真机发现比赛阶段存在双字段不同步：
+- UTC / MATCH ENGINE 使用顶层 `period`
+- RC2 比分牌实际读取 `clock.period`
+
+已修复为阶段切换同时更新两者，并优先以当前 `clock.period` 为直播真源，避免手机与比分牌阶段分叉。
+
+### 直播前置条件
+- SAGI RC2 必须正常运行
+- APEX / MATCH ENGINE 必须在线
+- Companion 必须在线
+- vMix 必须正常运行
+- vMix Browser Graphics 图形源必须保持加载
+- SAGI 比分牌本身可以隐藏；事件图形不依赖比分牌可见状态
+
+### FREEZE — SAGI UTC V2.0.1 PHYSICAL STABLE BASELINE
+
+当前版本正式冻结为 **SAGI UTC V2.0.1 真机稳定基准版**。
+
+冻结原则：
+- 不重构已实机通过的 HOME / AWAY 一键进球回放链
+- 不重构已通过的 CAM / Replay / Return Main 控制链
+- 不重构已通过的球员卡、黄牌、红牌、换人、半场、全场事件链
+- 不改变已通过的比分纠错与撤销语义
+- 后续仅允许基于该基准做增量开发
+- 新功能必须保持 RC2 / APEX / MATCH ENGINE / Companion / vMix 现有已验证契约兼容
+
+结论：
+
+`PHONE UTC -> MATCH ENGINE -> APEX / Companion -> RC2 Graphics -> vMix`
+
+完整比赛控制链已通过真机联合验收。
