@@ -49,7 +49,7 @@ $urlFile=Join-Path $root '手机地址.txt'
 try{Set-Clipboard -Value $phoneUrl}catch{}
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host ' SAGI UTC V1.1 · PHONE CONTROL PANEL' -ForegroundColor Cyan
+Write-Host ' SAGI UTC V1.2 · PHONE CONTROL PANEL' -ForegroundColor Cyan
 Write-Host '============================================================' -ForegroundColor Cyan
 Write-Host ('Local : '+$localUrl) -ForegroundColor Green
 Write-Host ('Phone : '+$phoneUrl) -ForegroundColor Green
@@ -68,7 +68,8 @@ try{
       if([string]::IsNullOrWhiteSpace($requestLine)){continue}
       $parts=$requestLine.Split(' ')
       $method=$parts[0].ToUpperInvariant()
-      $path=$parts[1].Split('?')[0]
+      $target=$parts[1]
+      $path=$target.Split('?')[0]
       $contentLength=0
       while($true){
         $line=$reader.ReadLine()
@@ -132,15 +133,43 @@ try{
         continue
       }
 
+
+      if($method -eq 'GET' -and $path -eq '/api/players'){
+        try{
+          $side='HOME'
+          if($target -match '[?&]side=(HOME|AWAY)'){$side=[string]$Matches[1]}
+          $bridge=Resolve-SagiBridge -Config $goal
+          $roster=Get-SagiProjectRoster -BridgeBaseUrl $bridge -Side $side
+          $safePlayers=@($roster.players|ForEach-Object{
+            [pscustomobject]@{
+              id=[string]$_.id
+              name=[string]$_.name
+              number=[string]$_.number
+              position=[string]$_.position
+              squadType=[string]$_.squadType
+            }
+          })
+          Send-Response $stream 200 'application/json' (Json ([pscustomobject]@{ok=$true;side=$side;projectId=$roster.projectId;players=$safePlayers}))
+        }catch{
+          Send-Response $stream 500 'application/json' (Json ([pscustomobject]@{ok=$false;error=$_.Exception.Message}))
+        }
+        continue
+      }
+
       if($method -eq 'POST' -and $path -eq '/api/command'){
         try{
           $req=$body|ConvertFrom-Json
           $command=[string]$req.command
-          $allowed=@('SAGI.GOAL.REPLAY.HOME','SAGI.GOAL.REPLAY.AWAY','SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN')
+          $allowed=@('SAGI.GOAL.REPLAY.HOME','SAGI.GOAL.REPLAY.AWAY','SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY','SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN')
           if(-not ($allowed -contains $command)){throw 'Unsupported UTC command.'}
 
           if($command -like 'SAGI.GOAL.REPLAY.*'){
             $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion
+            if(-not $result.ok){throw $result.error}
+            Send-Response $stream 200 'application/json' (Json $result)
+          }elseif($command -like 'SAGI.GOAL.CARD.*'){
+            $payload=[pscustomobject]@{playerId=[string]$req.playerId}
+            $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion -Payload $payload
             if(-not $result.ok){throw $result.error}
             Send-Response $stream 200 'application/json' (Json $result)
           }else{
