@@ -49,7 +49,7 @@ $urlFile=Join-Path $root '手机地址.txt'
 try{Set-Clipboard -Value $phoneUrl}catch{}
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host ' SAGI UTC V1.2 · PHONE CONTROL PANEL' -ForegroundColor Cyan
+Write-Host ' SAGI UTC V2.0 · PHONE CONTROL PANEL' -ForegroundColor Cyan
 Write-Host '============================================================' -ForegroundColor Cyan
 Write-Host ('Local : '+$localUrl) -ForegroundColor Green
 Write-Host ('Phone : '+$phoneUrl) -ForegroundColor Green
@@ -122,9 +122,14 @@ try{
           }
           $homeName=if($state.home){[string]$state.home}elseif($state.homeShort){[string]$state.homeShort}else{'HOME'}
           $awayName=if($state.away){[string]$state.away}elseif($state.awayShort){[string]$state.awayShort}else{'AWAY'}
+          $period='1H';try{$period=[string]$state.period}catch{}
+          $homeRed=0;$awayRed=0
+          try{$homeRed=[int]$state.homeRedCards}catch{}
+          try{$awayRed=[int]$state.awayRedCards}catch{}
           $out=[pscustomobject]@{
             ok=$true;apex=$true;companion=$companionOk;vmix=$vmixOk;
-            home=$homeName;away=$awayName;homeScore=[int]$state.homeScore;awayScore=[int]$state.awayScore;revision=[long]$state.revision
+            home=$homeName;away=$awayName;homeScore=[int]$state.homeScore;awayScore=[int]$state.awayScore;
+            period=$period;homeRedCards=$homeRed;awayRedCards=$awayRed;revision=[long]$state.revision
           }
           Send-Response $stream 200 'application/json' (Json $out)
         }catch{
@@ -160,23 +165,27 @@ try{
         try{
           $req=$body|ConvertFrom-Json
           $command=[string]$req.command
-          $allowed=@('SAGI.GOAL.REPLAY.HOME','SAGI.GOAL.REPLAY.AWAY','SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY','SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN')
+          $allowed=@(
+            'SAGI.GOAL.REPLAY.HOME','SAGI.GOAL.REPLAY.AWAY',
+            'SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY',
+            'SAGI.EVENT.YELLOW.HOME','SAGI.EVENT.YELLOW.AWAY',
+            'SAGI.EVENT.RED.HOME','SAGI.EVENT.RED.AWAY',
+            'SAGI.SUB.HOME','SAGI.SUB.AWAY',
+            'SAGI.MATCH.HALF_TIME','SAGI.MATCH.FULL_TIME','SAGI.MATCH.PERIOD.NEXT',
+            'SAGI.SCORE.HOME.PLUS','SAGI.SCORE.HOME.MINUS','SAGI.SCORE.AWAY.PLUS','SAGI.SCORE.AWAY.MINUS',
+            'SAGI.EVENT.UNDO_LAST',
+            'SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN'
+          )
           if(-not ($allowed -contains $command)){throw 'Unsupported UTC command.'}
 
-          if($command -like 'SAGI.GOAL.REPLAY.*'){
-            $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion
-            if(-not $result.ok){throw $result.error}
-            Send-Response $stream 200 'application/json' (Json $result)
-          }elseif($command -like 'SAGI.GOAL.CARD.*'){
-            $payload=[pscustomobject]@{playerId=[string]$req.playerId}
-            $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion -Payload $payload
-            if(-not $result.ok){throw $result.error}
-            Send-Response $stream 200 'application/json' (Json $result)
-          }else{
+          $deviceCommands=@('SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN')
+          if($deviceCommands -contains $command){
             $result=Invoke-SagiCommand -Config $companion -Command $command
-            if(-not $result.ok){throw $result.error}
-            Send-Response $stream 200 'application/json' (Json $result)
+          }else{
+            $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion -Payload $req
           }
+          if(-not $result.ok){throw $result.error}
+          Send-Response $stream 200 'application/json' (Json $result)
         }catch{
           Send-Response $stream 500 'application/json' (Json ([pscustomobject]@{ok=$false;error=$_.Exception.Message}))
         }
