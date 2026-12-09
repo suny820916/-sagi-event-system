@@ -3,6 +3,7 @@ param(
 )
 
 $ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
 $root=Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot=Split-Path -Parent $root
 $engineRoot=Join-Path $repoRoot 'match-engine-poc'
@@ -41,12 +42,19 @@ function Get-LanIp(){
 
 $listener.Start()
 $lanIp=Get-LanIp
+$localUrl='http://127.0.0.1:'+$Port
+$phoneUrl='http://'+$lanIp+':'+$Port
+$urlFile=Join-Path $root '手机地址.txt'
+[IO.File]::WriteAllText($urlFile,("SAGI UTC 手机地址`r`n"+$phoneUrl+"`r`n"),[Text.Encoding]::UTF8)
+try{Set-Clipboard -Value $phoneUrl}catch{}
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host ' SAGI UTC V1 · PHONE CONTROL PANEL' -ForegroundColor Cyan
+Write-Host ' SAGI UTC V1.1 · PHONE CONTROL PANEL' -ForegroundColor Cyan
 Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host ('Local : http://127.0.0.1:'+$Port) -ForegroundColor Green
-Write-Host ('Phone : http://'+$lanIp+':'+$Port) -ForegroundColor Green
+Write-Host ('Local : '+$localUrl) -ForegroundColor Green
+Write-Host ('Phone : '+$phoneUrl) -ForegroundColor Green
+Write-Host ('Phone URL saved to: '+$urlFile) -ForegroundColor Cyan
+Write-Host 'Phone URL copied to Windows clipboard when available.' -ForegroundColor Cyan
 Write-Host 'Keep this window open. Ctrl+C stops UTC.' -ForegroundColor Yellow
 Write-Host ''
 
@@ -88,11 +96,33 @@ try{
         try{
           $bridge=Resolve-SagiBridge -Config $goal
           $state=Get-SagiMatchday -BridgeBaseUrl $bridge
-          $health=Test-SagiCompanionHealth -Config $companion
+          # Lightweight status only: do NOT download the full vMix /api XML on every poll.
+          $companionOk=$false
+          $vmixOk=$false
+          try{
+            $cr=Invoke-WebRequest -UseBasicParsing -Uri (($companion.companionBaseUrl.TrimEnd('/'))+'/api/connections') -Method GET -TimeoutSec 2
+            $connections=@($cr.Content|ConvertFrom-Json)
+            $companionOk=$true
+            foreach($cx in $connections){
+              $mid=([string]$cx.moduleId).ToLowerInvariant()
+              $lbl=([string]$cx.label).ToLowerInvariant()
+              if($mid.Contains('vmix') -or $lbl.Contains('vmix')){
+                if([bool]$cx.enabled -and ((([string]$cx.status.level).ToLowerInvariant() -eq 'ok') -or ((([string]$cx.status.category).ToLowerInvariant() -eq 'good')))){$vmixOk=$true}
+              }
+            }
+          }catch{}
+          if(-not $vmixOk){
+            try{
+              $tcp=[System.Net.Sockets.TcpClient]::new()
+              $task=$tcp.ConnectAsync('127.0.0.1',8088)
+              if($task.Wait(500) -and $tcp.Connected){$vmixOk=$true}
+              $tcp.Close()
+            }catch{}
+          }
           $homeName=if($state.home){[string]$state.home}elseif($state.homeShort){[string]$state.homeShort}else{'HOME'}
           $awayName=if($state.away){[string]$state.away}elseif($state.awayShort){[string]$state.awayShort}else{'AWAY'}
           $out=[pscustomobject]@{
-            ok=$true;apex=$true;companion=[bool]$health.companionReachable;vmix=[bool]($health.vmixConnectionGood -or $health.vmixDirectReachable);
+            ok=$true;apex=$true;companion=$companionOk;vmix=$vmixOk;
             home=$homeName;away=$awayName;homeScore=[int]$state.homeScore;awayScore=[int]$state.awayScore;revision=[long]$state.revision
           }
           Send-Response $stream 200 'application/json' (Json $out)
