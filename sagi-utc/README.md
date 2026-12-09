@@ -82,3 +82,43 @@ vMix
 HOME 一键进球回放全链路 PASS。
 
 该 HOME 链路进入冻结基线；后续不再重构其已验证顺序，只允许增量优化。
+
+
+## PHYSICAL PASS — UTC PHONE AWAY GOAL REPLAY
+
+手机端 `SAGI.GOAL.REPLAY.AWAY` 已完成完整实机验收。
+
+已确认物理链路：
+
+1. 手机 SAGI UTC 发起 AWAY GOAL
+2. 生成前 8 秒真实 Replay Event
+3. 客队比分 +1
+4. SAGI GOAL 动画正常播放
+5. 播放刚生成的 Replay A
+6. Replay 结束
+7. 自动回主画面
+
+结论：
+
+`PHONE UTC -> MATCH ENGINE -> APEX / Companion -> vMix`
+
+AWAY 一键进球回放全链路 PASS。
+
+## UTC V1.1 PHASE-1 FREEZE
+
+第一阶段核心控制已全部实机通过：
+
+- 手机打开 UTC 面板：PASS
+- 主机位 / 2号机位 / 3号机位语义控制架构：已接入
+- 2号机位手机实机切换：PASS
+- 回主画面手机实机：PASS
+- HOME 一键进球回放：PASS
+- AWAY 一键进球回放：PASS
+- GOAL 二次确认与执行期按钮锁定：保留
+- MATCH ENGINE 继续作为业务逻辑层
+- UTC 不保存比分真相，不保存 Companion 按钮位置
+
+冻结原则：
+- HOME/AWAY 已验证进球回放顺序不得重构。
+- 后续只允许增量增加：球员卡、黄牌、红牌、换人、比赛阶段、比分回退/纠错等独立语义命令。
+- 不把已独立的球员卡重新绑回一键进球回放。
