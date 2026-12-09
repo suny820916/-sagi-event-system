@@ -147,3 +147,47 @@ AWAY 一键进球回放全链路 PASS。
 - 不切换机位
 - 不回主画面
 - 清理时只清自己的 eventId；若期间出现更新事件则跳过，避免误清真实比赛事件
+
+
+## UTC V2.0 · PHASE-2 READY FOR PHYSICAL TEST
+
+第二阶段已完成代码集成并通过 CI，尚待集中真机验收。
+
+### 比赛页
+- HOME / AWAY 一键进球回放（沿用已冻结 V13）
+- HOME / AWAY 独立进球球员卡
+
+### 事件页
+- 黄牌：选队 + 选球员
+- 红牌：选队 + 选球员；同步红牌计数
+- 换人：选队 + 换下 + 换上
+
+### 控制页
+- 最近回放
+- 回主画面
+- 比赛阶段循环：1H → 2H → ET1 → ET2
+- 半场：暂停计时 + 原有半场图形
+- 全场：暂停计时 + 原有全场图形
+- 主/客比分 +1 / -1 安全纠错
+- 撤销上一比赛事件：恢复该事件之前比分与红牌状态
+
+### 固定高频
+- 主机位
+- 2号机位
+- 3号机位
+
+### 安全约束
+- 点球大战进行中锁定常规比分纠错与比赛阶段切换
+- 红牌 / 换人 / 半场 / 全场只清理自己的 eventId，不覆盖后续新事件
+- 比分纠错不触发 GOAL 动画与 Replay
+- 球员卡继续 displayOnly=true，不修改比分
+- 已实机通过的 HOME/AWAY 一键进球回放链未重构
+
+CI run #51:
+- Parse PowerShell PASS
+- Validate JSON PASS
+- Pure state tests PASS
+- UTC panel contract PASS
+- Independent GOAL player-card contract PASS
+- UTC phase-2 match semantics PASS
+- Dry plan PASS
