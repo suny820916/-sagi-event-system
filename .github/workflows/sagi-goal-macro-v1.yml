@@ -32,7 +32,8 @@ jobs:
             'sagi-utc/Invoke-SagiUtcCommand.ps1',
             'sagi-utc/TEST_UTC_HOME_DRY_RUN.ps1',
             'sagi-utc/TEST_UTC_HOME_LIVE.ps1',
-            'sagi-utc/TEST_UTC_HOME_UNDO.ps1'
+            'sagi-utc/TEST_UTC_HOME_UNDO.ps1',
+            'sagi-utc/Start-SagiUtcPanel.ps1'
           )
           foreach($file in $files){
             $tokens=$null;$errors=$null
@@ -50,6 +51,30 @@ jobs:
         shell: pwsh
         run: |
           pwsh -NoProfile -File 'match-engine-poc/SELF_TEST.ps1'
+
+      - name: Validate UTC panel contract
+        shell: pwsh
+        run: |
+          $html = Get-Content 'sagi-utc/panel/index.html' -Raw
+          $required = @(
+            'SAGI.GOAL.REPLAY.HOME',
+            'SAGI.GOAL.REPLAY.AWAY',
+            'SAGI.CAM.1',
+            'SAGI.CAM.2',
+            'SAGI.CAM.3',
+            'SAGI.REPLAY.PLAY',
+            'SAGI.REPLAY.RETURN',
+            '/api/status',
+            '/api/command'
+          )
+          foreach($token in $required){
+            if($html -notmatch [regex]::Escape($token)){ throw "UTC panel missing contract token: $token" }
+          }
+          $server = Get-Content 'sagi-utc/Start-SagiUtcPanel.ps1' -Raw
+          foreach($token in $required){
+            if($token -like '/api/*' -and $server -notmatch [regex]::Escape($token)){ throw "UTC server missing route: $token" }
+            if($token -like 'SAGI.*' -and $server -notmatch [regex]::Escape($token)){ throw "UTC server missing command allowlist: $token" }
+          }
 
       - name: Run dry plan
         shell: pwsh
