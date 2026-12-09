@@ -123,7 +123,8 @@ function Invoke-SagiVmixReplayDirect {
   $allowed=@(
     'ReplayStartRecording','ReplayLive','ReplayMarkInOutLive',
     'ReplaySetLastEventText','ReplayCopyLastEvent',
-    'ReplaySelectChannelA','ReplaySelectEvents1','ReplaySelectEvents19','ReplaySelectEvents20',
+    'ReplaySelectChannelA','ReplaySelectEvents1','ReplaySelectEvents2','ReplaySelectEvents3','ReplaySelectEvents4',
+    'ReplaySelectEvents5','ReplaySelectEvents6','ReplaySelectEvents7','ReplaySelectEvents8',
     'ReplayPlayAllEventsToOutput','ReplayPlayEventToOutput','ReplayPlayLastEventToOutput',
     'ReplayStopEvents'
   )
@@ -147,17 +148,18 @@ function Get-SagiReplayWorkflowConfig {
   param($GoalConfig)
   $replaySeconds=8
   $refereeSeconds=12
-  $highlightListIndex=18
-  $refereeListIndex=19
+  $highlightListIndex=6
+  $refereeListIndex=7
   try{$replaySeconds=[int]$GoalConfig.timings.replaySeconds}catch{}
   try{$refereeSeconds=[int]$GoalConfig.replayWorkflow.refereeSeconds}catch{}
   try{$highlightListIndex=[int]$GoalConfig.replayWorkflow.highlightListIndex}catch{}
   try{$refereeListIndex=[int]$GoalConfig.replayWorkflow.refereeListIndex}catch{}
   if(-not (@(5,8,12) -contains $replaySeconds)){$replaySeconds=8}
   if(-not (@(5,8,12,15,20) -contains $refereeSeconds)){$refereeSeconds=12}
-  if($highlightListIndex -lt 0 -or $highlightListIndex -gt 19){$highlightListIndex=18}
-  if($refereeListIndex -lt 0 -or $refereeListIndex -gt 19){$refereeListIndex=19}
-  if($highlightListIndex -eq $refereeListIndex){$highlightListIndex=18;$refereeListIndex=19}
+  # Compatibility baseline: vMix Replay Event Lists 1-8.
+  if($highlightListIndex -lt 0 -or $highlightListIndex -gt 7){$highlightListIndex=6}
+  if($refereeListIndex -lt 0 -or $refereeListIndex -gt 7){$refereeListIndex=7}
+  if($highlightListIndex -eq $refereeListIndex){$highlightListIndex=6;$refereeListIndex=7}
   return [pscustomobject]@{
     replaySeconds=$replaySeconds
     refereeSeconds=$refereeSeconds
