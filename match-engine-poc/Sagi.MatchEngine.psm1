@@ -207,15 +207,44 @@ function Publish-SagiMatchday {
   }
 }
 
+function Get-SagiClockSeconds {
+  param($State)
+  $sec=0.0
+  try{
+    if($State.PSObject.Properties['clockBase']){
+      $sec=[double]$State.clockBase
+      $running=[bool]$State.clockRunning
+      $startedRaw=$State.clockStartedAt
+      if($running -and $startedRaw){
+        $n=0.0
+        if([double]::TryParse([string]$startedRaw,[ref]$n) -and $n -gt 100000000000){
+          $now=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+          $sec += [Math]::Max(0,($now-$n)/1000.0)
+        }else{
+          try{
+            $started=[DateTimeOffset]::Parse([string]$startedRaw)
+            $sec += [Math]::Max(0,([DateTimeOffset]::UtcNow-$started).TotalSeconds)
+          }catch{}
+        }
+      }
+      return [Math]::Max(0,$sec)
+    }
+  }catch{}
+  try{
+    $clock=$State.clock
+    $sec=[double]$clock.baseSeconds
+    if($clock.running -and $clock.startedAt){
+      $started=[DateTimeOffset]::Parse([string]$clock.startedAt)
+      $sec += ([DateTimeOffset]::UtcNow-$started).TotalSeconds
+    }
+  }catch{}
+  return [Math]::Max(0,$sec)
+}
+
 function Get-SagiClockText {
   param($State)
   try {
-    $clock=$State.clock
-    $sec=[double]$clock.baseSeconds
-    if ($clock.running -and $clock.startedAt) {
-      $started=[DateTimeOffset]::Parse([string]$clock.startedAt)
-      $sec += ([DateTimeOffset]::UtcNow - $started).TotalSeconds
-    }
+    $sec=Get-SagiClockSeconds -State $State
     $whole=[Math]::Max(0,[Math]::Floor($sec))
     $m=[Math]::Floor($whole/60)
     $s=$whole%60
@@ -709,6 +738,356 @@ function Invoke-SagiGoalPlayerCard {
   }
 }
 
+
+function Get-SagiTeamName {
+  param($State,[ValidateSet('HOME','AWAY')][string]$Side)
+  if($Side -eq 'HOME'){
+    try{if($State.home){return [string]$State.home}}catch{}
+    try{if($State.homeShort){return [string]$State.homeShort}}catch{}
+    return 'HOME'
+  }
+  try{if($State.away){return [string]$State.away}}catch{}
+  try{if($State.awayShort){return [string]$State.awayShort}}catch{}
+  return 'AWAY'
+}
+
+function Get-SagiRosterPlayer {
+  param(
+    [Parameter(Mandatory=$true)][string]$BridgeBaseUrl,
+    [Parameter(Mandatory=$true)][ValidateSet('HOME','AWAY')][string]$Side,
+    [Parameter(Mandatory=$true)][string]$PlayerId
+  )
+  $info=Get-SagiProjectRoster -BridgeBaseUrl $BridgeBaseUrl -Side $Side
+  $p=@($info.players|Where-Object{[string]$_.id -eq $PlayerId}|Select-Object -First 1)
+  if(-not $p.Count){throw ('Player not found in active '+$Side+' roster: '+$PlayerId)}
+  return $p[0]
+}
+
+function Add-SagiMatchEventLog {
+  param($State,$Event,$BeforeState)
+  $next=Copy-SagiJsonObject $State
+  $list=@()
+  try{if($null -ne $next.eventLog){$list=@($next.eventLog)}}catch{}
+  $bh=0;$ba=0;$bhr=0;$bar=0
+  try{$bh=[int]$BeforeState.homeScore}catch{}
+  try{$ba=[int]$BeforeState.awayScore}catch{}
+  try{$bhr=[int]$BeforeState.homeRedCards}catch{}
+  try{$bar=[int]$BeforeState.awayRedCards}catch{}
+  $item=[pscustomobject][ordered]@{
+    id=('ev_'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()+'_'+[Guid]::NewGuid().ToString('N').Substring(0,4))
+    createdAt=[DateTime]::UtcNow.ToString('o')
+    event=$Event
+    beforeHomeScore=$bh
+    beforeAwayScore=$ba
+    beforeHomeRed=$bhr
+    beforeAwayRed=$bar
+  }
+  $merged=@($item)+@($list)
+  if($merged.Count -gt 40){$merged=@($merged|Select-Object -First 40)}
+  Set-SagiProperty -Object $next -Name 'eventLog' -Value $merged
+  return $next
+}
+
+function Clear-SagiOwnedEvent {
+  param(
+    [Parameter(Mandatory=$true)][string]$BridgeBaseUrl,
+    [Parameter(Mandatory=$true)][string]$EventId
+  )
+  $clearBase=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
+  $current=''
+  try{$current=[string]$clearBase.event.eventId}catch{}
+  if($current -ne $EventId){
+    return [pscustomobject]@{ok=$true;skippedNewerEvent=$true;revision=$null}
+  }
+  $clear=Copy-SagiJsonObject $clearBase
+  Set-SagiProperty -Object $clear -Name 'event' -Value $null
+  $ack=Publish-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl -State $clear
+  return [pscustomobject]@{ok=$true;skippedNewerEvent=$false;revision=$ack.revision}
+}
+
+function Test-SagiPenaltyActive {
+  param($State)
+  try{if([bool]$State.penaltyShootout.started){return $true}}catch{}
+  try{if([bool]$State.simplePenalty.visible){return $true}}catch{}
+  try{if(@($State.penaltyShootout.history).Count -gt 0){return $true}}catch{}
+  try{if(@($State.simplePenalty.history).Count -gt 0){return $true}}catch{}
+  return $false
+}
+
+function Invoke-SagiDisciplineEvent {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)][ValidateSet('YELLOW','RED')][string]$Type,
+    [Parameter(Mandatory=$true)][ValidateSet('HOME','AWAY')][string]$Side,
+    [Parameter(Mandatory=$true)][string]$PlayerId,
+    [int]$HoldMs=5000,
+    [switch]$DryRun
+  )
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  $player=Get-SagiRosterPlayer -BridgeBaseUrl $bridge -Side $Side -PlayerId $PlayerId
+  if($DryRun){
+    return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.EVENT.'+$Type+'.'+$Side);side=$Side;type=$Type;player=$player;holdMs=$HoldMs}
+  }
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $team=Get-SagiTeamName -State $fresh -Side $Side
+    $fixture='';try{$fixture=[string]$fresh.fixtureKey}catch{}
+    $ev=[pscustomobject][ordered]@{
+      type=$Type
+      side=$Side
+      team=$team
+      player=[pscustomobject][ordered]@{
+        id=[string]$player.id;name=[string]$player.name;number=[string]$player.number;
+        position=[string]$player.position;photo=[string]$player.photo
+      }
+      at=Get-SagiClockText -State $fresh
+      eventId=($Type.ToLowerInvariant()+'|'+$fixture+'|'+$Side+'|'+[string]$player.id+'|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+      fixtureKey=$fixture
+      sequence=$null
+    }
+    $next=Copy-SagiJsonObject $fresh
+    if($Type -eq 'RED'){
+      $hr=0;$ar=0
+      try{$hr=[int]$next.homeRedCards}catch{}
+      try{$ar=[int]$next.awayRedCards}catch{}
+      if($Side -eq 'HOME'){$hr=[Math]::Min(5,$hr+1)}else{$ar=[Math]::Min(5,$ar+1)}
+      Set-SagiProperty -Object $next -Name 'homeRedCards' -Value $hr
+      Set-SagiProperty -Object $next -Name 'awayRedCards' -Value $ar
+    }
+    $next=Add-SagiMatchEventLog -State $next -Event $ev -BeforeState $fresh
+    Set-SagiProperty -Object $next -Name 'event' -Value $ev
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    if($HoldMs -gt 0){Start-Sleep -Milliseconds $HoldMs}
+    $clear=$null
+    try{$clear=Clear-SagiOwnedEvent -BridgeBaseUrl $bridge -EventId ([string]$ev.eventId)}catch{$clear=[pscustomobject]@{ok=$false;error=$_.Exception.Message}}
+    $truth=Get-SagiMatchday -BridgeBaseUrl $bridge
+    return [pscustomobject][ordered]@{
+      ok=$true;dryRun=$false;command=('SAGI.EVENT.'+$Type+'.'+$Side);type=$Type;side=$Side;
+      player=[pscustomobject]@{id=$player.id;name=$player.name;number=$player.number};
+      score=([string]$truth.homeScore+':'+[string]$truth.awayScore);
+      homeRedCards=[int]$truth.homeRedCards;awayRedCards=[int]$truth.awayRedCards;
+      revision=$ack.revision;holdMs=$HoldMs;clear=$clear
+    }
+  }finally{Exit-SagiGoalLock $lock}
+}
+
+function Invoke-SagiSubstitutionEvent {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)][ValidateSet('HOME','AWAY')][string]$Side,
+    [Parameter(Mandatory=$true)][string]$OffId,
+    [Parameter(Mandatory=$true)][string]$OnId,
+    [int]$HoldMs=6200,
+    [switch]$DryRun
+  )
+  if($OffId -eq $OnId){throw 'Substitution offId and onId must be different.'}
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $off=Get-SagiRosterPlayer -BridgeBaseUrl $bridge -Side $Side -PlayerId $OffId
+  $on=Get-SagiRosterPlayer -BridgeBaseUrl $bridge -Side $Side -PlayerId $OnId
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.SUB.'+$Side);side=$Side;off=$off;on=$on;holdMs=$HoldMs}}
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $team=Get-SagiTeamName -State $fresh -Side $Side
+    $fixture='';try{$fixture=[string]$fresh.fixtureKey}catch{}
+    $ev=[pscustomobject][ordered]@{
+      type='SUB';side=$Side;team=$team
+      off=[pscustomobject][ordered]@{id=[string]$off.id;name=[string]$off.name;number=[string]$off.number;position=[string]$off.position;photo=[string]$off.photo}
+      on=[pscustomobject][ordered]@{id=[string]$on.id;name=[string]$on.name;number=[string]$on.number;position=[string]$on.position;photo=[string]$on.photo}
+      at=Get-SagiClockText -State $fresh
+      eventId=('sub|'+$fixture+'|'+$Side+'|'+[string]$off.id+'|'+[string]$on.id+'|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+      fixtureKey=$fixture
+      sequence=$null
+    }
+    $next=Add-SagiMatchEventLog -State $fresh -Event $ev -BeforeState $fresh
+    Set-SagiProperty -Object $next -Name 'event' -Value $ev
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    if($HoldMs -gt 0){Start-Sleep -Milliseconds $HoldMs}
+    $clear=$null
+    try{$clear=Clear-SagiOwnedEvent -BridgeBaseUrl $bridge -EventId ([string]$ev.eventId)}catch{$clear=[pscustomobject]@{ok=$false;error=$_.Exception.Message}}
+    return [pscustomobject][ordered]@{
+      ok=$true;dryRun=$false;command=('SAGI.SUB.'+$Side);side=$Side;
+      off=[pscustomobject]@{id=$off.id;name=$off.name;number=$off.number};
+      on=[pscustomobject]@{id=$on.id;name=$on.name;number=$on.number};
+      revision=$ack.revision;holdMs=$HoldMs;clear=$clear
+    }
+  }finally{Exit-SagiGoalLock $lock}
+}
+
+function Set-SagiClockPaused {
+  param($State)
+  $next=Copy-SagiJsonObject $State
+  $sec=Get-SagiClockSeconds -State $State
+  if($next.PSObject.Properties['clockBase']){
+    Set-SagiProperty -Object $next -Name 'clockBase' -Value $sec
+    Set-SagiProperty -Object $next -Name 'clockRunning' -Value $false
+    Set-SagiProperty -Object $next -Name 'clockStartedAt' -Value 0
+  }
+  try{
+    if($next.PSObject.Properties['clock']){
+      $clock=Copy-SagiJsonObject $next.clock
+      Set-SagiProperty -Object $clock -Name 'baseSeconds' -Value $sec
+      Set-SagiProperty -Object $clock -Name 'running' -Value $false
+      Set-SagiProperty -Object $clock -Name 'startedAt' -Value $null
+      Set-SagiProperty -Object $next -Name 'clock' -Value $clock
+    }
+  }catch{}
+  return $next
+}
+
+function Invoke-SagiMatchStateEvent {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)][ValidateSet('HALF_TIME','FULL_TIME')][string]$Type,
+    [switch]$DryRun
+  )
+  $hold=if($Type -eq 'FULL_TIME'){9000}else{6500}
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.MATCH.'+$Type);type=$Type;holdMs=$hold}}
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $paused=Set-SagiClockPaused -State $fresh
+    $fixture='';try{$fixture=[string]$fresh.fixtureKey}catch{}
+    $ev=[pscustomobject][ordered]@{
+      type=$Type
+      home=Get-SagiTeamName -State $fresh -Side HOME
+      away=Get-SagiTeamName -State $fresh -Side AWAY
+      homeScore=[int]$fresh.homeScore
+      awayScore=[int]$fresh.awayScore
+      at=Get-SagiClockText -State $fresh
+      eventId=($Type.ToLowerInvariant()+'|'+$fixture+'|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+      fixtureKey=$fixture
+      sequence=$null
+    }
+    $next=Add-SagiMatchEventLog -State $paused -Event $ev -BeforeState $fresh
+    Set-SagiProperty -Object $next -Name 'event' -Value $ev
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    if($hold -gt 0){Start-Sleep -Milliseconds $hold}
+    $clear=$null
+    try{$clear=Clear-SagiOwnedEvent -BridgeBaseUrl $bridge -EventId ([string]$ev.eventId)}catch{$clear=[pscustomobject]@{ok=$false;error=$_.Exception.Message}}
+    return [pscustomobject]@{ok=$true;dryRun=$false;command=('SAGI.MATCH.'+$Type);type=$Type;revision=$ack.revision;holdMs=$hold;clear=$clear}
+  }finally{Exit-SagiGoalLock $lock}
+}
+
+function Invoke-SagiPeriodNext {
+  [CmdletBinding()]
+  param([Parameter(Mandatory=$true)]$GoalConfig,[switch]$DryRun)
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  if(Test-SagiPenaltyActive -State $state){throw 'Match period is locked while penalty shootout is active.'}
+  $order=@('1H','2H','ET1','ET2')
+  $current='1H'
+  try{if($order -contains [string]$state.period){$current=[string]$state.period}}catch{}
+  $idx=[Array]::IndexOf($order,$current)
+  $next=$order[($idx+1)%$order.Count]
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.MATCH.PERIOD.NEXT';from=$current;to=$next}}
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    if(Test-SagiPenaltyActive -State $fresh){throw 'Match period is locked while penalty shootout is active.'}
+    $current='1H';try{if($order -contains [string]$fresh.period){$current=[string]$fresh.period}}catch{}
+    $idx=[Array]::IndexOf($order,$current);$next=$order[($idx+1)%$order.Count]
+    $stateNext=Copy-SagiJsonObject $fresh
+    Set-SagiProperty -Object $stateNext -Name 'period' -Value $next
+    Set-SagiProperty -Object $stateNext -Name 'penaltyBasePeriod' -Value $next
+    Set-SagiProperty -Object $stateNext -Name 'scoreboardVisible' -Value $true
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $stateNext
+    return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.MATCH.PERIOD.NEXT';from=$current;to=$next;revision=$ack.revision}
+  }finally{Exit-SagiGoalLock $lock}
+}
+
+function Write-SagiScoreCorrectionBaseline {
+  param($Record)
+  try{
+    $root=Join-Path $env:LOCALAPPDATA 'SAGI\MatchEnginePOC'
+    New-Item -ItemType Directory -Force -Path $root|Out-Null
+    [IO.File]::WriteAllText((Join-Path $root 'score-correction-last.json'),($Record|ConvertTo-Json -Depth 30 -Compress),[Text.Encoding]::UTF8)
+  }catch{}
+}
+
+function Invoke-SagiScoreCorrection {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)][ValidateSet('HOME','AWAY')][string]$Side,
+    [Parameter(Mandatory=$true)][ValidateSet(-1,1)][int]$Delta,
+    [switch]$DryRun
+  )
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  if(Test-SagiPenaltyActive -State $state){throw 'Regular score is locked while penalty shootout is active.'}
+  $oldH=[int]$state.homeScore;$oldA=[int]$state.awayScore
+  $newH=$oldH;$newA=$oldA
+  if($Side -eq 'HOME'){$newH=[Math]::Max(0,[Math]::Min(99,$oldH+$Delta))}else{$newA=[Math]::Max(0,[Math]::Min(99,$oldA+$Delta))}
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.SCORE.'+$Side+'.'+($(if($Delta -gt 0){'PLUS'}else{'MINUS'})));before=($oldH.ToString()+':'+$oldA);after=($newH.ToString()+':'+$newA)}}
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    if(Test-SagiPenaltyActive -State $fresh){throw 'Regular score is locked while penalty shootout is active.'}
+    $oldH=[int]$fresh.homeScore;$oldA=[int]$fresh.awayScore;$newH=$oldH;$newA=$oldA
+    if($Side -eq 'HOME'){$newH=[Math]::Max(0,[Math]::Min(99,$oldH+$Delta))}else{$newA=[Math]::Max(0,[Math]::Min(99,$oldA+$Delta))}
+    $next=Copy-SagiJsonObject $fresh
+    Set-SagiProperty -Object $next -Name 'homeScore' -Value $newH
+    Set-SagiProperty -Object $next -Name 'awayScore' -Value $newA
+    Set-SagiProperty -Object $next -Name 'scoreboardVisible' -Value $true
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    $fixture='';try{$fixture=[string]$fresh.fixtureKey}catch{}
+    Write-SagiScoreCorrectionBaseline ([pscustomobject]@{
+      fixtureKey=$fixture;beforeHome=$oldH;beforeAway=$oldA;afterHome=$newH;afterAway=$newA;
+      changedAt=[DateTime]::UtcNow.ToString('o')
+    })
+    return [pscustomobject]@{ok=$true;dryRun=$false;command=('SAGI.SCORE.'+$Side+'.'+($(if($Delta -gt 0){'PLUS'}else{'MINUS'})));before=($oldH.ToString()+':'+$oldA);after=($newH.ToString()+':'+$newA);revision=$ack.revision}
+  }finally{Exit-SagiGoalLock $lock}
+}
+
+function Invoke-SagiUndoLastEvent {
+  [CmdletBinding()]
+  param([Parameter(Mandatory=$true)]$GoalConfig,[switch]$DryRun)
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  $log=@();try{$log=@($state.eventLog)}catch{}
+  if(-not $log.Count){throw 'No match event available to undo.'}
+  $item=$log[0]
+  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.EVENT.UNDO_LAST';eventType=[string]$item.event.type}}
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $list=@();try{$list=@($fresh.eventLog)}catch{}
+    if(-not $list.Count){throw 'No match event available to undo.'}
+    $x=$list[0]
+    $next=Copy-SagiJsonObject $fresh
+    Set-SagiProperty -Object $next -Name 'homeScore' -Value ([Math]::Max(0,[int]$x.beforeHomeScore))
+    Set-SagiProperty -Object $next -Name 'awayScore' -Value ([Math]::Max(0,[int]$x.beforeAwayScore))
+    $hr=0;$ar=0
+    try{$hr=[int]$x.beforeHomeRed}catch{}
+    try{$ar=[int]$x.beforeAwayRed}catch{}
+    Set-SagiProperty -Object $next -Name 'homeRedCards' -Value ([Math]::Max(0,$hr))
+    Set-SagiProperty -Object $next -Name 'awayRedCards' -Value ([Math]::Max(0,$ar))
+    $remaining=@()
+    if($list.Count -gt 1){$remaining=@($list[1..($list.Count-1)])}
+    Set-SagiProperty -Object $next -Name 'eventLog' -Value $remaining
+    Set-SagiProperty -Object $next -Name 'event' -Value $null
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    return [pscustomobject]@{
+      ok=$true;dryRun=$false;command='SAGI.EVENT.UNDO_LAST';eventType=[string]$x.event.type;
+      score=([string]$next.homeScore+':'+[string]$next.awayScore);revision=$ack.revision
+    }
+  }finally{Exit-SagiGoalLock $lock}
+}
+
 function Invoke-SagiSemanticCommand {
   [CmdletBinding()]
   param(
@@ -719,7 +1098,8 @@ function Invoke-SagiSemanticCommand {
     [switch]$DryRun
   )
 
-  switch($Command.ToUpperInvariant()){
+  $cmd=$Command.ToUpperInvariant()
+  switch($cmd){
     'SAGI.GOAL.REPLAY.HOME' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME -DryRun:$DryRun }
     'SAGI.GOAL.REPLAY.AWAY' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY -DryRun:$DryRun }
     'SAGI.GOAL.CARD.HOME' {
@@ -730,10 +1110,42 @@ function Invoke-SagiSemanticCommand {
       if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.playerId)){throw 'playerId is required for AWAY GOAL player card.'}
       return Invoke-SagiGoalPlayerCard -GoalConfig $GoalConfig -Side AWAY -PlayerId ([string]$Payload.playerId) -DryRun:$DryRun
     }
+    'SAGI.EVENT.YELLOW.HOME' {
+      if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.playerId)){throw 'playerId is required.'}
+      return Invoke-SagiDisciplineEvent -GoalConfig $GoalConfig -Type YELLOW -Side HOME -PlayerId ([string]$Payload.playerId) -DryRun:$DryRun
+    }
+    'SAGI.EVENT.YELLOW.AWAY' {
+      if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.playerId)){throw 'playerId is required.'}
+      return Invoke-SagiDisciplineEvent -GoalConfig $GoalConfig -Type YELLOW -Side AWAY -PlayerId ([string]$Payload.playerId) -DryRun:$DryRun
+    }
+    'SAGI.EVENT.RED.HOME' {
+      if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.playerId)){throw 'playerId is required.'}
+      return Invoke-SagiDisciplineEvent -GoalConfig $GoalConfig -Type RED -Side HOME -PlayerId ([string]$Payload.playerId) -DryRun:$DryRun
+    }
+    'SAGI.EVENT.RED.AWAY' {
+      if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.playerId)){throw 'playerId is required.'}
+      return Invoke-SagiDisciplineEvent -GoalConfig $GoalConfig -Type RED -Side AWAY -PlayerId ([string]$Payload.playerId) -DryRun:$DryRun
+    }
+    'SAGI.SUB.HOME' {
+      if($null -eq $Payload){throw 'Substitution payload is required.'}
+      return Invoke-SagiSubstitutionEvent -GoalConfig $GoalConfig -Side HOME -OffId ([string]$Payload.offId) -OnId ([string]$Payload.onId) -DryRun:$DryRun
+    }
+    'SAGI.SUB.AWAY' {
+      if($null -eq $Payload){throw 'Substitution payload is required.'}
+      return Invoke-SagiSubstitutionEvent -GoalConfig $GoalConfig -Side AWAY -OffId ([string]$Payload.offId) -OnId ([string]$Payload.onId) -DryRun:$DryRun
+    }
+    'SAGI.MATCH.HALF_TIME' { return Invoke-SagiMatchStateEvent -GoalConfig $GoalConfig -Type HALF_TIME -DryRun:$DryRun }
+    'SAGI.MATCH.FULL_TIME' { return Invoke-SagiMatchStateEvent -GoalConfig $GoalConfig -Type FULL_TIME -DryRun:$DryRun }
+    'SAGI.MATCH.PERIOD.NEXT' { return Invoke-SagiPeriodNext -GoalConfig $GoalConfig -DryRun:$DryRun }
+    'SAGI.SCORE.HOME.PLUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side HOME -Delta 1 -DryRun:$DryRun }
+    'SAGI.SCORE.HOME.MINUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side HOME -Delta -1 -DryRun:$DryRun }
+    'SAGI.SCORE.AWAY.PLUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side AWAY -Delta 1 -DryRun:$DryRun }
+    'SAGI.SCORE.AWAY.MINUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side AWAY -Delta -1 -DryRun:$DryRun }
+    'SAGI.EVENT.UNDO_LAST' { return Invoke-SagiUndoLastEvent -GoalConfig $GoalConfig -DryRun:$DryRun }
     'SAGI.GOAL.HOME' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME -DryRun:$DryRun }
     'SAGI.GOAL.AWAY' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY -DryRun:$DryRun }
     default { throw ('Unsupported MATCH ENGINE semantic command: '+$Command) }
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
