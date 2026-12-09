@@ -941,6 +941,71 @@ function Set-SagiClockPaused {
   return $next
 }
 
+function Invoke-SagiClockControl {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)][ValidateSet('START','PAUSE','RESET','SET')][string]$Action,
+    [Nullable[int]]$Seconds=$null,
+    [switch]$DryRun
+  )
+  if($Action -eq 'SET'){
+    if($null -eq $Seconds){throw 'seconds is required for SAGI.CLOCK.SET.'}
+    if([int]$Seconds -lt 0 -or [int]$Seconds -gt 359999){throw 'Clock seconds must be between 0 and 359999.'}
+  }
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  if($DryRun){
+    return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.CLOCK.'+$Action);seconds=if($null -eq $Seconds){$null}else{[int]$Seconds}}
+  }
+
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $currentSeconds=Get-SagiClockSeconds -State $fresh
+    $currentlyRunning=$false
+    try{$currentlyRunning=[bool]$fresh.clock.running}catch{try{$currentlyRunning=[bool]$fresh.clockRunning}catch{}}
+
+    $nextSeconds=$currentSeconds
+    $nextRunning=$currentlyRunning
+    switch($Action){
+      'START' {$nextRunning=$true}
+      'PAUSE' {$nextRunning=$false}
+      'RESET' {$nextSeconds=0;$nextRunning=$false}
+      'SET' {$nextSeconds=[double][int]$Seconds}
+    }
+
+    $period='1H'
+    try{
+      if($fresh.clock -and -not [string]::IsNullOrWhiteSpace([string]$fresh.clock.period)){$period=[string]$fresh.clock.period}
+      elseif(-not [string]::IsNullOrWhiteSpace([string]$fresh.period)){$period=[string]$fresh.period}
+    }catch{}
+
+    $next=Copy-SagiJsonObject $fresh
+    $startedIso=if($nextRunning){[DateTime]::UtcNow.ToString('o')}else{$null}
+    $startedMs=if($nextRunning){[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()}else{0}
+
+    Set-SagiProperty -Object $next -Name 'clockBase' -Value $nextSeconds
+    Set-SagiProperty -Object $next -Name 'clockRunning' -Value $nextRunning
+    Set-SagiProperty -Object $next -Name 'clockStartedAt' -Value $startedMs
+
+    $clock=$null
+    try{if($next.clock){$clock=Copy-SagiJsonObject $next.clock}}catch{}
+    if($null -eq $clock){$clock=[pscustomobject][ordered]@{}}
+    Set-SagiProperty -Object $clock -Name 'baseSeconds' -Value $nextSeconds
+    Set-SagiProperty -Object $clock -Name 'running' -Value $nextRunning
+    Set-SagiProperty -Object $clock -Name 'startedAt' -Value $startedIso
+    Set-SagiProperty -Object $clock -Name 'period' -Value $period
+    Set-SagiProperty -Object $next -Name 'clock' -Value $clock
+
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    return [pscustomobject]@{
+      ok=$true;dryRun=$false;command=('SAGI.CLOCK.'+$Action);
+      seconds=[int][math]::Floor($nextSeconds);running=$nextRunning;period=$period;revision=$ack.revision
+    }
+  }finally{Exit-SagiGoalLock $lock}
+}
+
 function Invoke-SagiMatchStateEvent {
   [CmdletBinding()]
   param(
@@ -1159,6 +1224,13 @@ function Invoke-SagiSemanticCommand {
     'SAGI.MATCH.HALF_TIME' { return Invoke-SagiMatchStateEvent -GoalConfig $GoalConfig -Type HALF_TIME -DryRun:$DryRun }
     'SAGI.MATCH.FULL_TIME' { return Invoke-SagiMatchStateEvent -GoalConfig $GoalConfig -Type FULL_TIME -DryRun:$DryRun }
     'SAGI.MATCH.PERIOD.NEXT' { return Invoke-SagiPeriodNext -GoalConfig $GoalConfig -DryRun:$DryRun }
+    'SAGI.CLOCK.START' { return Invoke-SagiClockControl -GoalConfig $GoalConfig -Action START -DryRun:$DryRun }
+    'SAGI.CLOCK.PAUSE' { return Invoke-SagiClockControl -GoalConfig $GoalConfig -Action PAUSE -DryRun:$DryRun }
+    'SAGI.CLOCK.RESET' { return Invoke-SagiClockControl -GoalConfig $GoalConfig -Action RESET -DryRun:$DryRun }
+    'SAGI.CLOCK.SET' {
+      if($null -eq $Payload -or $null -eq $Payload.PSObject.Properties['seconds']){throw 'seconds is required for SAGI.CLOCK.SET.'}
+      return Invoke-SagiClockControl -GoalConfig $GoalConfig -Action SET -Seconds ([int]$Payload.seconds) -DryRun:$DryRun
+    }
     'SAGI.SCORE.HOME.PLUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side HOME -Delta 1 -DryRun:$DryRun }
     'SAGI.SCORE.HOME.MINUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side HOME -Delta -1 -DryRun:$DryRun }
     'SAGI.SCORE.AWAY.PLUS' { return Invoke-SagiScoreCorrection -GoalConfig $GoalConfig -Side AWAY -Delta 1 -DryRun:$DryRun }
@@ -1170,4 +1242,4 @@ function Invoke-SagiSemanticCommand {
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
