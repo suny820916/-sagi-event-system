@@ -669,29 +669,40 @@ function Invoke-SagiGoalPlayerCard {
     Set-SagiProperty -Object $eventState -Name 'event' -Value $ev
     $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $eventState
 
+    # Immediate safety verification: this independent card must never change score.
+    $afterPublish=Get-SagiMatchday -BridgeBaseUrl $bridge
+    if([int]$afterPublish.homeScore -ne $beforeHome -or [int]$afterPublish.awayScore -ne $beforeAway){
+      throw 'GOAL player card safety check failed: score changed unexpectedly.'
+    }
+
     if($HoldMs -gt 0){Start-Sleep -Milliseconds $HoldMs}
 
-    $clearOk=$true;$clearError=$null
+    $clearOk=$true;$clearError=$null;$clearSkippedNewerEvent=$false
     try{
       $clearBase=Get-SagiMatchday -BridgeBaseUrl $bridge
-      $clear=Copy-SagiJsonObject $clearBase
-      Set-SagiProperty -Object $clear -Name 'event' -Value $null
-      $null=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $clear
+      $currentEventId=''
+      try{$currentEventId=[string]$clearBase.event.eventId}catch{}
+      if($currentEventId -eq [string]$ev.eventId){
+        $clear=Copy-SagiJsonObject $clearBase
+        Set-SagiProperty -Object $clear -Name 'event' -Value $null
+        $null=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $clear
+      }else{
+        # A newer event arrived during the 4.6s card hold. Never clear someone else's event.
+        $clearSkippedNewerEvent=$true
+      }
     }catch{
       $clearOk=$false;$clearError=$_.Exception.Message
     }
 
     $truth=Get-SagiMatchday -BridgeBaseUrl $bridge
-    if([int]$truth.homeScore -ne $beforeHome -or [int]$truth.awayScore -ne $beforeAway){
-      throw 'GOAL player card safety check failed: score changed unexpectedly.'
-    }
-
     return [pscustomobject][ordered]@{
       ok=$true;dryRun=$false;command=('SAGI.GOAL.CARD.'+$Side);side=$Side;
       player=[pscustomobject]@{id=$player.id;name=$player.name;number=$player.number;position=$player.position};
-      score=([string]$truth.homeScore+':'+[string]$truth.awayScore);
+      scoreAtPublish=([string]$beforeHome+':'+[string]$beforeAway);
+      scoreNow=([string]$truth.homeScore+':'+[string]$truth.awayScore);
+      scoreUnchangedAtPublish=$true;
       revision=$ack.revision;displayOnly=$true;holdMs=$HoldMs;
-      clearOk=$clearOk;clearError=$clearError
+      clearOk=$clearOk;clearError=$clearError;clearSkippedNewerEvent=$clearSkippedNewerEvent
     }
   }finally{
     Exit-SagiGoalLock $lock
