@@ -81,7 +81,13 @@ jobs:
             'SAGI.CAM.1',
             'SAGI.CAM.2',
             'SAGI.CAM.3',
-            'SAGI.REPLAY.PLAY',
+            'SAGI.REPLAY.LATEST.PLAY',
+            'SAGI.REPLAY.GENERATE',
+            'SAGI.REPLAY.HIGHLIGHT.ADD',
+            'SAGI.REPLAY.REFEREE.MARK',
+            'SAGI.REPLAY.REFEREE.PLAY',
+            'SAGI.REPLAY.HIGHLIGHTS.HALF',
+            'SAGI.REPLAY.HIGHLIGHTS.FULL',
             'SAGI.REPLAY.RETURN',
             '/api/status',
             '/api/players',
@@ -171,6 +177,37 @@ jobs:
           if($m -notmatch [regex]::Escape('Clear-SagiOwnedEvent')){ throw 'Owned-event safe cleanup missing' }
           if($m -notmatch [regex]::Escape("Set-SagiProperty -Object `$stateNext -Name 'clock' -Value `$clockNext")){ throw 'Period change must sync RC2 clock.period' }
           if($m -notmatch [regex]::Escape('if($fresh.clock -and ($order -contains [string]$fresh.clock.period))')){ throw 'Period change must prefer live RC2 clock.period' }
+
+      - name: Validate UTC replay workflow semantics
+        shell: pwsh
+        run: |
+          $m = Get-Content 'match-engine-poc/Sagi.MatchEngine.psm1' -Raw
+          foreach($token in @(
+            'function Invoke-SagiReplayLatestPlay',
+            'function Invoke-SagiReplayGenerate',
+            'function Invoke-SagiReplayAddHighlight',
+            'function Invoke-SagiRefereeReplayMark',
+            'function Invoke-SagiRefereeReplayPlay',
+            'function Invoke-SagiHighlightsPlay',
+            'ReplayCopyLastEvent',
+            'ReplaySelectEvents19',
+            'ReplaySelectEvents20',
+            'ReplayPlayAllEventsToOutput',
+            'ReplayPlayEventToOutput',
+            'SAGI.REPLAY.LATEST.PLAY',
+            'SAGI.REPLAY.GENERATE',
+            'SAGI.REPLAY.HIGHLIGHT.ADD',
+            'SAGI.REPLAY.REFEREE.MARK',
+            'SAGI.REPLAY.REFEREE.PLAY',
+            'SAGI.REPLAY.HIGHLIGHTS.HALF',
+            'SAGI.REPLAY.HIGHLIGHTS.FULL'
+          )){
+            if($m -notmatch [regex]::Escape($token)){ throw "Replay workflow contract missing: $token" }
+          }
+          $html = Get-Content 'sagi-utc/panel/index.html' -Raw
+          foreach($token in @('data-tab="replay"','生成回放','加入精彩','半场精彩','全场精彩','裁判事件')){
+            if($html -notmatch [regex]::Escape($token)){ throw "Replay panel contract missing: $token" }
+          }
 
       - name: Run dry plan
         shell: pwsh
