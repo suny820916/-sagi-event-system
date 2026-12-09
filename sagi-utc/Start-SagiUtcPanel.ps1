@@ -126,10 +126,16 @@ try{
           $homeRed=0;$awayRed=0
           try{$homeRed=[int]$state.homeRedCards}catch{}
           try{$awayRed=[int]$state.awayRedCards}catch{}
+          $clockSeconds=0;$clockRunning=$false
+          try{$clockSeconds=[int][math]::Floor((Get-SagiClockSeconds -State $state))}catch{}
+          try{$clockRunning=[bool]$state.clock.running}catch{try{$clockRunning=[bool]$state.clockRunning}catch{}}
+          $clockText=('{0:D2}:{1:D2}' -f ([int][math]::Floor($clockSeconds/60)),([int]($clockSeconds%60)))
           $out=[pscustomobject]@{
             ok=$true;apex=$true;companion=$companionOk;vmix=$vmixOk;
             home=$homeName;away=$awayName;homeScore=[int]$state.homeScore;awayScore=[int]$state.awayScore;
-            period=$period;homeRedCards=$homeRed;awayRedCards=$awayRed;revision=[long]$state.revision
+            period=$period;homeRedCards=$homeRed;awayRedCards=$awayRed;
+            clockSeconds=$clockSeconds;clockRunning=$clockRunning;clockText=$clockText;
+            revision=[long]$state.revision
           }
           Send-Response $stream 200 'application/json' (Json $out)
         }catch{
@@ -172,6 +178,7 @@ try{
             'SAGI.EVENT.RED.HOME','SAGI.EVENT.RED.AWAY',
             'SAGI.SUB.HOME','SAGI.SUB.AWAY',
             'SAGI.MATCH.HALF_TIME','SAGI.MATCH.FULL_TIME','SAGI.MATCH.PERIOD.NEXT',
+            'SAGI.CLOCK.START','SAGI.CLOCK.PAUSE','SAGI.CLOCK.RESET','SAGI.CLOCK.SET',
             'SAGI.SCORE.HOME.PLUS','SAGI.SCORE.HOME.MINUS','SAGI.SCORE.AWAY.PLUS','SAGI.SCORE.AWAY.MINUS',
             'SAGI.EVENT.UNDO_LAST',
             'SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN'
