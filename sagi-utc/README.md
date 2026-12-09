@@ -46,3 +46,16 @@ vMix
 - 执行宏时锁定所有按钮，防止误触
 - 不修改 RC2 稳定页面
 - 关闭 PowerShell 窗口即可完全退出 UTC
+
+
+## PHYSICAL PASS — UTC PHONE CONTROL V1.1
+
+手机端局域网控制已实机验证：
+
+- 手机成功打开 SAGI UTC 面板
+- `SAGI.CAM.2`：vMix 实际切到 2号机位 PASS
+- `SAGI.REPLAY.RETURN`：vMix 实际回到主画面 PASS
+- UTC → Companion → vMix 手机控制链 PASS
+
+下一项物理验收：
+- `SAGI.GOAL.REPLAY.HOME` 手机端完整链路
