@@ -59,3 +59,26 @@ vMix
 
 下一项物理验收：
 - `SAGI.GOAL.REPLAY.HOME` 手机端完整链路
+
+
+## PHYSICAL PASS — UTC PHONE HOME GOAL REPLAY
+
+手机端 `SAGI.GOAL.REPLAY.HOME` 已完成完整实机验收。
+
+已确认物理链路：
+
+1. 手机 SAGI UTC 发起 HOME GOAL
+2. 生成前 8 秒真实 Replay Event
+3. 主队比分 +1
+4. SAGI GOAL 动画正常播放
+5. 播放刚生成的 Replay A
+6. Replay 结束
+7. 自动回主画面
+
+结论：
+
+`PHONE UTC -> MATCH ENGINE -> APEX / Companion -> vMix`
+
+HOME 一键进球回放全链路 PASS。
+
+该 HOME 链路进入冻结基线；后续不再重构其已验证顺序，只允许增量优化。
