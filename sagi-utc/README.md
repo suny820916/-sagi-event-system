@@ -276,3 +276,31 @@ CI run #51:
 - UTC 顶部与控制页实时显示当前比赛时间
 
 CI 已通过。以上计时控制仍需真机验收，因此 **V2.0.1 最终冻结暂缓**；计时四项 PASS 后再恢复最终冻结标记。
+
+
+## UTC REPLAY WORKFLOW — PHYSICAL TEST PENDING
+
+新增单人导播回放工作流，保持已通过的一键进球回放核心顺序不变。
+
+### 手机“回放”页
+- 生成回放：前 5 / 8 / 12 秒，只生成 Replay Event，不立即播出
+- 播放最近：固定回到正常 Replay List 后播放最近事件
+- 加入精彩：复制最近 SAGI Replay 到精彩专用列表
+- 半场精彩：连续播放当前精彩列表
+- 全场精彩：连续播放整场精彩列表
+- 裁判事件：一键保存前 12 秒，不立即播出
+- 最近裁判事件：显示比赛时间 / 比分，可点“回看”直接调出对应视频
+- 回主画面 / 安全主机位：回放页保留紧急退出能力
+
+### vMix Replay List 约定
+- 正常 Replay：List 1
+- SAGI 精彩：List 19（API index 18）
+- SAGI 裁判事件：List 20（API index 19）
+
+采用 `ReplayCopyLastEvent` 复制到专用列表，不移动原 Replay Event，因此不破坏“最近回放”和已有进球回放素材。
+
+### 自动精彩
+UTC 的 `SAGI.GOAL.REPLAY.HOME/AWAY` 在原冻结 GOAL 宏完整结束后，以 best-effort sidecar 方式把刚生成的进球 Replay 复制到精彩列表。复制失败不回滚进球、不影响原 GOAL 回放链。
+
+### 冻结状态
+以上 Replay Workflow 尚需真机验收，因此当前仍属于 **V2.0.1 冻结前增量候选**。
