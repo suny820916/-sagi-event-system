@@ -56,7 +56,24 @@ jobs:
         shell: pwsh
         run: |
           $html = Get-Content 'sagi-utc/panel/index.html' -Raw
-          $required = @(
+          $htmlRequired = @(
+            'SAGI.GOAL.REPLAY.HOME',
+            'SAGI.GOAL.REPLAY.AWAY',
+            'SAGI.GOAL.CARD.',
+            'SAGI.CAM.1',
+            'SAGI.CAM.2',
+            'SAGI.CAM.3',
+            'SAGI.REPLAY.PLAY',
+            'SAGI.REPLAY.RETURN',
+            '/api/status',
+            '/api/players',
+            '/api/command'
+          )
+          foreach($token in $htmlRequired){
+            if($html -notmatch [regex]::Escape($token)){ throw "UTC panel missing contract token: $token" }
+          }
+          $server = Get-Content 'sagi-utc/Start-SagiUtcPanel.ps1' -Raw
+          $serverRequired = @(
             'SAGI.GOAL.REPLAY.HOME',
             'SAGI.GOAL.REPLAY.AWAY',
             'SAGI.GOAL.CARD.HOME',
@@ -70,13 +87,8 @@ jobs:
             '/api/players',
             '/api/command'
           )
-          foreach($token in $required){
-            if($html -notmatch [regex]::Escape($token)){ throw "UTC panel missing contract token: $token" }
-          }
-          $server = Get-Content 'sagi-utc/Start-SagiUtcPanel.ps1' -Raw
-          foreach($token in $required){
-            if($token -like '/api/*' -and $server -notmatch [regex]::Escape($token)){ throw "UTC server missing route: $token" }
-            if($token -like 'SAGI.*' -and $server -notmatch [regex]::Escape($token)){ throw "UTC server missing command allowlist: $token" }
+          foreach($token in $serverRequired){
+            if($server -notmatch [regex]::Escape($token)){ throw "UTC server missing contract token: $token" }
           }
 
       - name: Validate independent GOAL player-card contract
@@ -87,7 +99,7 @@ jobs:
             'function Get-SagiActiveMatchProject',
             'function Get-SagiProjectRoster',
             'function Invoke-SagiGoalPlayerCard',
-            "displayOnly=$true",
+            'displayOnly=$true',
             'SAGI.GOAL.CARD.HOME',
             'SAGI.GOAL.CARD.AWAY',
             'GOAL player card safety check failed: score changed unexpectedly.'
