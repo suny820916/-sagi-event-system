@@ -519,22 +519,210 @@ function Invoke-SagiGoalMacro {
   }
 }
 
+function Get-SagiActiveMatchProject {
+  [CmdletBinding()]
+  param([Parameter(Mandatory=$true)][string]$BridgeBaseUrl)
+
+  $r=Invoke-SagiJsonHttpRetry -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/projects') -Method GET -TimeoutMs 5000 -Attempts 3
+  $payload=$r.Content|ConvertFrom-Json
+  $projects=@($payload.projects)
+  if(-not $projects.Count){throw 'No match projects found in APEX.'}
+
+  $activeId=''
+  try{$activeId=[string]$payload.activeProjectId}catch{}
+  $project=$null
+  if(-not [string]::IsNullOrWhiteSpace($activeId)){
+    $project=@($projects|Where-Object{[string]$_.id -eq $activeId}|Select-Object -First 1)
+    if($project.Count){$project=$project[0]}else{$project=$null}
+  }
+
+  if($null -eq $project){
+    $state=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
+    $homeName='';$awayName=''
+    try{$homeName=[string]$state.home}catch{}
+    try{$awayName=[string]$state.away}catch{}
+    foreach($p in $projects){
+      try{
+        $core=if($p.core -is [string]){([string]$p.core|ConvertFrom-Json)}else{$p.core}
+        $ph=[string]$core.package.home
+        $pa=[string]$core.package.away
+        if($ph -eq $homeName -and $pa -eq $awayName){$project=$p;break}
+      }catch{}
+    }
+  }
+
+  if($null -eq $project){
+    throw 'No active match project could be matched to current fixture.'
+  }
+  return $project
+}
+
+function Get-SagiProjectRoster {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)][string]$BridgeBaseUrl,
+    [Parameter(Mandatory=$true)][ValidateSet('HOME','AWAY')][string]$Side
+  )
+
+  $project=Get-SagiActiveMatchProject -BridgeBaseUrl $BridgeBaseUrl
+  $core=if($project.core -is [string]){([string]$project.core|ConvertFrom-Json)}else{$project.core}
+  if($null -eq $core -or $null -eq $core.teams){throw 'Active match project has no teams roster.'}
+
+  $teamNode=if($Side -eq 'HOME'){$core.teams.HOME}else{$core.teams.AWAY}
+  $raw=@($teamNode.roster)
+  $photos=$null
+  try{$photos=if($Side -eq 'HOME'){$project.assets.photos.HOME}else{$project.assets.photos.AWAY}}catch{}
+
+  $list=[System.Collections.Generic.List[object]]::new()
+  foreach($p in $raw){
+    $photo=''
+    try{
+      if($photos){
+        $pp=$photos.PSObject.Properties[[string]$p.id]
+        if($null -ne $pp){$photo=[string]$pp.Value}
+      }
+    }catch{}
+    if([string]::IsNullOrWhiteSpace($photo)){try{$photo=[string]$p.photo}catch{}}
+
+    $position=''
+    try{$position=[string]$p.position}catch{}
+    if([string]::IsNullOrWhiteSpace($position)){try{$position=[string]$p.role}catch{}}
+
+    $list.Add([pscustomobject][ordered]@{
+      id=[string]$p.id
+      name=[string]$p.name
+      number=[string]$p.number
+      position=$position
+      squadType=[string]$p.squadType
+      photo=$photo
+    })
+  }
+
+  return [pscustomobject][ordered]@{
+    projectId=[string]$project.id
+    side=$Side
+    players=$list.ToArray()
+  }
+}
+
+function Invoke-SagiGoalPlayerCard {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)][ValidateSet('HOME','AWAY')][string]$Side,
+    [Parameter(Mandatory=$true)][string]$PlayerId,
+    [int]$HoldMs=4600,
+    [switch]$DryRun
+  )
+
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  if($null -eq $state){throw 'No current APEX matchday state.'}
+
+  $rosterInfo=Get-SagiProjectRoster -BridgeBaseUrl $bridge -Side $Side
+  $player=@($rosterInfo.players|Where-Object{[string]$_.id -eq $PlayerId}|Select-Object -First 1)
+  if(-not $player.Count){throw ('Player not found in active '+$Side+' roster: '+$PlayerId)}
+  $player=$player[0]
+
+  if($DryRun){
+    return [pscustomobject][ordered]@{
+      ok=$true;dryRun=$true;command=('SAGI.GOAL.CARD.'+$Side);side=$Side;
+      player=[pscustomobject]@{id=$player.id;name=$player.name;number=$player.number;position=$player.position};
+      score=([string]$state.homeScore+':'+[string]$state.awayScore);
+      holdMs=$HoldMs
+    }
+  }
+
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $beforeHome=[int]$fresh.homeScore
+    $beforeAway=[int]$fresh.awayScore
+    $team=if($Side -eq 'HOME'){
+      if($fresh.home){[string]$fresh.home}else{'HOME'}
+    }else{
+      if($fresh.away){[string]$fresh.away}else{'AWAY'}
+    }
+
+    $ev=[pscustomobject][ordered]@{
+      type='GOAL'
+      displayOnly=$true
+      side=$Side
+      team=$team
+      player=[pscustomobject][ordered]@{
+        id=[string]$player.id
+        name=[string]$player.name
+        number=[string]$player.number
+        position=[string]$player.position
+        photo=[string]$player.photo
+        goals=0
+      }
+      at=Get-SagiClockText -State $fresh
+      eventId=('goalcard|'+[string]$fresh.fixtureKey+'|'+$Side+'|'+[string]$player.id+'|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+      fixtureKey=[string]$fresh.fixtureKey
+      sequence=$null
+    }
+
+    $eventState=Copy-SagiJsonObject $fresh
+    Set-SagiProperty -Object $eventState -Name 'event' -Value $ev
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $eventState
+
+    if($HoldMs -gt 0){Start-Sleep -Milliseconds $HoldMs}
+
+    $clearOk=$true;$clearError=$null
+    try{
+      $clearBase=Get-SagiMatchday -BridgeBaseUrl $bridge
+      $clear=Copy-SagiJsonObject $clearBase
+      Set-SagiProperty -Object $clear -Name 'event' -Value $null
+      $null=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $clear
+    }catch{
+      $clearOk=$false;$clearError=$_.Exception.Message
+    }
+
+    $truth=Get-SagiMatchday -BridgeBaseUrl $bridge
+    if([int]$truth.homeScore -ne $beforeHome -or [int]$truth.awayScore -ne $beforeAway){
+      throw 'GOAL player card safety check failed: score changed unexpectedly.'
+    }
+
+    return [pscustomobject][ordered]@{
+      ok=$true;dryRun=$false;command=('SAGI.GOAL.CARD.'+$Side);side=$Side;
+      player=[pscustomobject]@{id=$player.id;name=$player.name;number=$player.number;position=$player.position};
+      score=([string]$truth.homeScore+':'+[string]$truth.awayScore);
+      revision=$ack.revision;displayOnly=$true;holdMs=$HoldMs;
+      clearOk=$clearOk;clearError=$clearError
+    }
+  }finally{
+    Exit-SagiGoalLock $lock
+  }
+}
+
 function Invoke-SagiSemanticCommand {
   [CmdletBinding()]
   param(
     [Parameter(Mandatory=$true)][string]$Command,
     [Parameter(Mandatory=$true)]$GoalConfig,
     [Parameter(Mandatory=$true)]$CompanionConfig,
+    $Payload=$null,
     [switch]$DryRun
   )
 
   switch($Command.ToUpperInvariant()){
     'SAGI.GOAL.REPLAY.HOME' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME -DryRun:$DryRun }
     'SAGI.GOAL.REPLAY.AWAY' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY -DryRun:$DryRun }
+    'SAGI.GOAL.CARD.HOME' {
+      if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.playerId)){throw 'playerId is required for HOME GOAL player card.'}
+      return Invoke-SagiGoalPlayerCard -GoalConfig $GoalConfig -Side HOME -PlayerId ([string]$Payload.playerId) -DryRun:$DryRun
+    }
+    'SAGI.GOAL.CARD.AWAY' {
+      if($null -eq $Payload -or [string]::IsNullOrWhiteSpace([string]$Payload.playerId)){throw 'playerId is required for AWAY GOAL player card.'}
+      return Invoke-SagiGoalPlayerCard -GoalConfig $GoalConfig -Side AWAY -PlayerId ([string]$Payload.playerId) -DryRun:$DryRun
+    }
     'SAGI.GOAL.HOME' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side HOME -DryRun:$DryRun }
     'SAGI.GOAL.AWAY' { return Invoke-SagiGoalMacro -GoalConfig $GoalConfig -CompanionConfig $CompanionConfig -Side AWAY -DryRun:$DryRun }
     default { throw ('Unsupported MATCH ENGINE semantic command: '+$Command) }
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
