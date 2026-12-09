@@ -130,11 +130,32 @@ try{
           try{$clockSeconds=[int][math]::Floor((Get-SagiClockSeconds -State $state))}catch{}
           try{$clockRunning=[bool]$state.clock.running}catch{try{$clockRunning=[bool]$state.clockRunning}catch{}}
           $clockText=('{0:D2}:{1:D2}' -f ([int][math]::Floor($clockSeconds/60)),([int]($clockSeconds%60)))
+          $replayMarkers=@()
+          $highlightCount=0;$refereeCount=0
+          try{
+            foreach($m in @($state.replayMarkers)){
+              $bound=$false;$highlight=$false;$referee=$false
+              try{$bound=[bool]$m.videoBound}catch{}
+              try{$highlight=[bool]$m.highlight}catch{}
+              try{$referee=[bool]$m.referee}catch{}
+              if($bound){
+                if($highlight){$highlightCount++}
+                if($referee){$refereeCount++}
+                if($replayMarkers.Count -lt 12){
+                  $replayMarkers+=,[pscustomobject]@{
+                    id=[string]$m.id;kind=[string]$m.replayKind;label=[string]$m.label;at=[string]$m.at;
+                    score=[string]$m.score;clipSeconds=[int]$m.clipSeconds;highlight=$highlight;referee=$referee;bank=[string]$m.bank
+                  }
+                }
+              }
+            }
+          }catch{}
           $out=[pscustomobject]@{
             ok=$true;apex=$true;companion=$companionOk;vmix=$vmixOk;
             home=$homeName;away=$awayName;homeScore=[int]$state.homeScore;awayScore=[int]$state.awayScore;
             period=$period;homeRedCards=$homeRed;awayRedCards=$awayRed;
             clockSeconds=$clockSeconds;clockRunning=$clockRunning;clockText=$clockText;
+            replayMarkers=$replayMarkers;highlightCount=$highlightCount;refereeCount=$refereeCount;
             revision=[long]$state.revision
           }
           Send-Response $stream 200 'application/json' (Json $out)
@@ -179,6 +200,9 @@ try{
             'SAGI.SUB.HOME','SAGI.SUB.AWAY',
             'SAGI.MATCH.HALF_TIME','SAGI.MATCH.FULL_TIME','SAGI.MATCH.PERIOD.NEXT',
             'SAGI.CLOCK.START','SAGI.CLOCK.PAUSE','SAGI.CLOCK.RESET','SAGI.CLOCK.SET',
+            'SAGI.REPLAY.GENERATE','SAGI.REPLAY.HIGHLIGHT.ADD',
+            'SAGI.REPLAY.REFEREE.MARK','SAGI.REPLAY.REFEREE.PLAY',
+            'SAGI.REPLAY.HIGHLIGHTS.HALF','SAGI.REPLAY.HIGHLIGHTS.FULL',
             'SAGI.SCORE.HOME.PLUS','SAGI.SCORE.HOME.MINUS','SAGI.SCORE.AWAY.PLUS','SAGI.SCORE.AWAY.MINUS',
             'SAGI.EVENT.UNDO_LAST',
             'SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN'
