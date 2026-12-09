@@ -151,8 +151,8 @@ body{min-height:100dvh;overflow:hidden}
 const q=s=>document.querySelector(s),qa=s=>Array.from(document.querySelectorAll(s));
 let busy=false,pending=null,goalSide='HOME',eventSide='HOME',subSide='HOME',lastFixture='',lastStatus=null;
 const rosterCache={HOME:[],AWAY:[]};
-const PERIOD_NAME={1H:'上半场',2H:'下半场',ET1:'加时上半场',ET2:'加时下半场',PEN:'点球大战'};
-const PERIOD_NEXT={1H:'下半场',2H:'加时上半场',ET1:'加时下半场',ET2:'上半场'};
+const PERIOD_NAME={'1H':'上半场','2H':'下半场','ET1':'加时上半场','ET2':'加时下半场','PEN':'点球大战'};
+const PERIOD_NEXT={'1H':'下半场','2H':'加时上半场','ET1':'加时下半场','ET2':'上半场'};
 
 function setStatus(t,bad=false){const e=q('#statusText');e.textContent=t;e.classList.toggle('bad',bad)}
 function setBusy(v,msg=''){
