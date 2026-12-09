@@ -30,13 +30,13 @@ if ($null -eq $state) {
   throw 'No current matchday state. Load/open the current match in SAGI BROADCAST first.'
 }
 
-$home=if($state.home){[string]$state.home}elseif($state.homeShort){[string]$state.homeShort}else{'HOME'}
-$away=if($state.away){[string]$state.away}elseif($state.awayShort){[string]$state.awayShort}else{'AWAY'}
+$homeName=if($state.home){[string]$state.home}elseif($state.homeShort){[string]$state.homeShort}else{'HOME'}
+$awayName=if($state.away){[string]$state.away}elseif($state.awayShort){[string]$state.awayShort}else{'AWAY'}
 $hs=0;$as=0
 try{$hs=[int]$state.homeScore}catch{}
 try{$as=[int]$state.awayScore}catch{}
 
-Write-Host ('Match           : ' + $home + '  VS  ' + $away) -ForegroundColor White
+Write-Host ('Match           : ' + $homeName + '  VS  ' + $awayName) -ForegroundColor White
 Write-Host ('Current score   : ' + $hs + ':' + $as) -ForegroundColor Yellow
 Write-Host ('Scoreboard      : ' + $(if($state.scoreboardVisible){'VISIBLE'}else{'HIDDEN'})) -ForegroundColor White
 Write-Host ''
