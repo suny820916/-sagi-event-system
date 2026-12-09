@@ -52,6 +52,15 @@ jobs:
         run: |
           pwsh -NoProfile -File 'match-engine-poc/SELF_TEST.ps1'
 
+      - name: Parse UTC panel JavaScript
+        shell: pwsh
+        run: |
+          $html = Get-Content 'sagi-utc/panel/index.html' -Raw
+          $m = [regex]::Match($html, '<script>([\s\S]*?)</script>')
+          if(-not $m.Success){ throw 'UTC panel script block not found' }
+          Set-Content -LiteralPath "$env:RUNNER_TEMP\utc-panel.js" -Value $m.Groups[1].Value -Encoding UTF8
+          node --check "$env:RUNNER_TEMP\utc-panel.js"
+
       - name: Validate UTC panel contract
         shell: pwsh
         run: |
