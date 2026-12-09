@@ -353,7 +353,7 @@ function Invoke-SagiGoalMacro {
 
   $macroId='goalreplay_'+[Guid]::NewGuid().ToString('N')
   $started=[DateTime]::UtcNow
-  $steps=New-Object System.Collections.Generic.List[object]
+  $steps=[System.Collections.Generic.List[object]]::new()
   $lock=$null
   $factCommitted=$false
   $degraded=$false
@@ -495,7 +495,7 @@ function Invoke-SagiGoalMacro {
       replaySeconds=$replaySeconds
       score=([string]$truth.homeScore+':'+[string]$truth.awayScore)
       durationMs=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
-      steps=@($steps)
+      steps=$steps.ToArray()
     }
     Write-SagiGoalAudit $result
     return $result
