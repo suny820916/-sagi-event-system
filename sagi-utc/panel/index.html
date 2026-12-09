@@ -347,7 +347,7 @@ q('#clockReset').onclick=()=>ask('确认计时归零','SAGI.CLOCK.RESET',{},'比
 
 q('#quickHighlight').onclick=()=>execute('SAGI.REPLAY.HIGHLIGHT.CAPTURE',{seconds:8});
 q('#quickAbort').onclick=()=>fireFast('SAGI.REPLAY.ABORT');
-q('#quickSafe').onclick=()=>fireFast('SAGI.SAFE.MAIN');
+q('#quickSafe').onclick=()=>fireFast('SAGI.REPLAY.ABORT');
 q('#replayAbort').onclick=()=>execute('SAGI.REPLAY.ABORT');
 q('#refereeLatest').onclick=()=>execute('SAGI.REPLAY.REFEREE.LATEST');
 
