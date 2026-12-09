@@ -31,6 +31,7 @@ body{min-height:100dvh;overflow:hidden}
 .phase{border-color:#48402b;color:#e5cc85}.half{border-color:#3d4c5e}.full{border-color:#5c3d45}
 .scoreFix{display:grid;grid-template-columns:1fr 38px 44px 38px;gap:6px;align-items:center}.scoreFix .name{font-size:11px;font-weight:850;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scoreFix .num{text-align:center;font-size:17px;font-weight:950}
 .mini{border:1px solid #3a3a3a;background:#111;color:#ddd;border-radius:9px;font-size:15px;font-weight:900}.undo{border-color:#664b35;color:#e8b17e}
+.clockBox{padding:6px}.clockHead{display:grid;grid-template-columns:1fr 86px;gap:7px;align-items:center}.clockValue{font-size:25px;font-weight:950;font-variant-numeric:tabular-nums;letter-spacing:.04em}.clockInput{width:100%;border:1px solid #353535;border-radius:9px;background:#090909;color:#eee;padding:7px;text-align:center;font-size:12px;font-weight:850;font-variant-numeric:tabular-nums}.clockBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.clockBtn{border:1px solid #3a3a3a;background:#111;color:#ddd;border-radius:9px;min-height:34px;font-size:10px;font-weight:900}.clockBtn.start{border-color:#315440;color:#8fe0ac}.clockBtn.pause{border-color:#4a4a4a}.clockBtn.set{border-color:#66552f;color:#ecd17e}.clockBtn.reset{border-color:#653b3b;color:#f09292}
 .cams{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.cams .btn{min-height:49px;text-align:center;align-items:center}.cams strong{font-size:12px}
 .status{background:var(--p2);border:1px solid var(--l);border-radius:12px;padding:8px 9px;min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:8px}.statusText{font-size:9px;color:#c7c7c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.statusText.bad{color:var(--bad)}
 .spinner{display:none;width:13px;height:13px;border:2px solid #444;border-top-color:var(--g);border-radius:50%;animation:spin .8s linear infinite;flex:0 0 auto}.busy .spinner{display:block}@keyframes spin{to{transform:rotate(360deg)}}
@@ -51,7 +52,7 @@ body{min-height:100dvh;overflow:hidden}
       <div id="score" class="scoreline">– : –</div>
       <div id="awayName" class="team away">客队</div>
     </div>
-    <div class="meta"><span id="periodText">上半场</span><span id="revision">APEX --</span></div>
+    <div class="meta"><span id="periodText">上半场</span><span id="matchClockTop">00:00</span><span id="revision">APEX --</span></div>
   </section>
 
   <div class="tabs">
@@ -113,6 +114,20 @@ body{min-height:100dvh;overflow:hidden}
         <button class="btn cmd" data-command="SAGI.REPLAY.RETURN"><strong>回主画面</strong><small>Return Main</small></button>
       </div>
 
+      <div class="section"><span class="label">MATCH CLOCK</span><span id="clockRunState" class="state">已暂停</span></div>
+      <div class="box clockBox">
+        <div class="clockHead">
+          <div id="clockValue" class="clockValue">00:00</div>
+          <input id="clockSet" class="clockInput" inputmode="numeric" value="00:00" aria-label="设置比赛时间" placeholder="45:00">
+        </div>
+        <div class="clockBtns">
+          <button id="clockStart" class="clockBtn start" type="button">▶ 开始</button>
+          <button id="clockPause" class="clockBtn pause" type="button">Ⅱ 暂停</button>
+          <button id="clockSetBtn" class="clockBtn set" type="button">设置时间</button>
+          <button id="clockReset" class="clockBtn reset" type="button">计时归零</button>
+        </div>
+      </div>
+
       <div class="section"><span class="label">MATCH STATE</span><span class="state">比赛阶段</span></div>
       <div class="grid3">
         <button id="periodBtn" class="btn phase" type="button"><strong>下一阶段</strong><small id="periodNextText">→ 下半场</small></button>
@@ -157,7 +172,7 @@ const PERIOD_NEXT={'1H':'下半场','2H':'加时上半场','ET1':'加时下半�
 function setStatus(t,bad=false){const e=q('#statusText');e.textContent=t;e.classList.toggle('bad',bad)}
 function setBusy(v,msg=''){
   busy=v;q('#app').classList.toggle('busy',v);
-  qa('button,select').forEach(x=>{if(!x.closest('#confirm'))x.disabled=v});
+  qa('button,select,input').forEach(x=>{if(!x.closest('#confirm'))x.disabled=v});
   if(msg)setStatus(msg);
 }
 async function api(path,opt){
@@ -229,6 +244,25 @@ q('#redBtn').onclick=()=>{const id=q('#eventPlayer').value;if(!id){setStatus('�
 q('#subBtn').onclick=()=>{const offId=q('#subOff').value,onId=q('#subOn').value;if(!offId||!onId){setStatus('请选择换下和换上球员',true);return}if(offId===onId){setStatus('换下与换上不能是同一球员',true);return}ask('确认换人','SAGI.SUB.'+subSide,{offId,onId})};
 
 qa('.cmd').forEach(b=>b.onclick=()=>{const c=b.dataset.command;if(b.dataset.confirm)ask('确认 '+b.dataset.confirm,c);else execute(c)});
+function parseClockValue(v){
+  const m=String(v||'').trim().match(/^(\d{1,3}):([0-5]\d)$/);
+  if(!m)return null;
+  return Number(m[1])*60+Number(m[2])
+}
+function formatClockSeconds(sec){
+  sec=Math.max(0,Math.floor(Number(sec)||0));
+  const m=Math.floor(sec/60),s=sec%60;
+  return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')
+}
+q('#clockStart').onclick=()=>execute('SAGI.CLOCK.START');
+q('#clockPause').onclick=()=>execute('SAGI.CLOCK.PAUSE');
+q('#clockSetBtn').onclick=()=>{
+  const sec=parseClockValue(q('#clockSet').value);
+  if(sec===null){setStatus('时间格式请使用 45:00',true);return}
+  ask('确认设置比赛时间','SAGI.CLOCK.SET',{seconds:sec},'比赛时间设为 '+formatClockSeconds(sec)+'；保持当前开始 / 暂停状态。')
+};
+q('#clockReset').onclick=()=>ask('确认计时归零','SAGI.CLOCK.RESET',{},'比赛时间将归零到 00:00，并暂停计时。');
+
 q('#periodBtn').onclick=()=>ask('确认切换比赛阶段','SAGI.MATCH.PERIOD.NEXT',{},'按 上半场 → 下半场 → 加时上半场 → 加时下半场 循环。');
 q('#halfBtn').onclick=()=>ask('确认进入半场','SAGI.MATCH.HALF_TIME',{},'将暂停比赛计时并播放已有半场图形。');
 q('#fullBtn').onclick=()=>ask('确认进入全场','SAGI.MATCH.FULL_TIME',{},'将暂停比赛计时并播放已有全场图形。');
@@ -244,6 +278,9 @@ async function refresh(){
     q('#score').textContent=(s.homeScore??0)+' : '+(s.awayScore??0);
     q('#fixHomeScore').textContent=s.homeScore??0;q('#fixAwayScore').textContent=s.awayScore??0;
     const p=s.period||'1H';q('#periodText').textContent=(PERIOD_NAME[p]||p)+' · 红牌 '+(s.homeRedCards||0)+':'+(s.awayRedCards||0);
+    const clockText=s.clockText||formatClockSeconds(s.clockSeconds||0);
+    q('#matchClockTop').textContent=clockText;q('#clockValue').textContent=clockText;
+    q('#clockRunState').textContent=s.clockRunning?'运行中':'已暂停';
     q('#periodNextText').textContent='→ '+(PERIOD_NEXT[p]||'下一阶段');
     q('#revision').textContent='APEX '+(s.revision??'--');
     const fixture=(s.home||'')+'|'+(s.away||'');
