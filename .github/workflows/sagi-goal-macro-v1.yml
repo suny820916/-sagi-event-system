@@ -60,6 +60,15 @@ jobs:
             'SAGI.GOAL.REPLAY.HOME',
             'SAGI.GOAL.REPLAY.AWAY',
             'SAGI.GOAL.CARD.',
+            'SAGI.EVENT.YELLOW.',
+            'SAGI.EVENT.RED.',
+            'SAGI.SUB.',
+            'SAGI.MATCH.PERIOD.NEXT',
+            'SAGI.MATCH.HALF_TIME',
+            'SAGI.MATCH.FULL_TIME',
+            'SAGI.EVENT.UNDO_LAST',
+            'SAGI.SCORE.HOME.MINUS',
+            'SAGI.SCORE.AWAY.PLUS',
             'SAGI.CAM.1',
             'SAGI.CAM.2',
             'SAGI.CAM.3',
@@ -78,6 +87,20 @@ jobs:
             'SAGI.GOAL.REPLAY.AWAY',
             'SAGI.GOAL.CARD.HOME',
             'SAGI.GOAL.CARD.AWAY',
+            'SAGI.EVENT.YELLOW.HOME',
+            'SAGI.EVENT.YELLOW.AWAY',
+            'SAGI.EVENT.RED.HOME',
+            'SAGI.EVENT.RED.AWAY',
+            'SAGI.SUB.HOME',
+            'SAGI.SUB.AWAY',
+            'SAGI.MATCH.HALF_TIME',
+            'SAGI.MATCH.FULL_TIME',
+            'SAGI.MATCH.PERIOD.NEXT',
+            'SAGI.SCORE.HOME.PLUS',
+            'SAGI.SCORE.HOME.MINUS',
+            'SAGI.SCORE.AWAY.PLUS',
+            'SAGI.SCORE.AWAY.MINUS',
+            'SAGI.EVENT.UNDO_LAST',
             'SAGI.CAM.1',
             'SAGI.CAM.2',
             'SAGI.CAM.3',
@@ -110,6 +133,33 @@ jobs:
           foreach($token in @('/api/players','SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY','playerId')){
             if($server -notmatch [regex]::Escape($token)){ throw "Player-card UTC server contract missing: $token" }
           }
+
+      - name: Validate UTC phase-2 match semantics
+        shell: pwsh
+        run: |
+          $m = Get-Content 'match-engine-poc/Sagi.MatchEngine.psm1' -Raw
+          $required = @(
+            'function Invoke-SagiDisciplineEvent',
+            'function Invoke-SagiSubstitutionEvent',
+            'function Invoke-SagiMatchStateEvent',
+            'function Invoke-SagiPeriodNext',
+            'function Invoke-SagiScoreCorrection',
+            'function Invoke-SagiUndoLastEvent',
+            'SAGI.EVENT.YELLOW.HOME',
+            'SAGI.EVENT.RED.AWAY',
+            'SAGI.SUB.HOME',
+            'SAGI.MATCH.HALF_TIME',
+            'SAGI.MATCH.FULL_TIME',
+            'SAGI.MATCH.PERIOD.NEXT',
+            'SAGI.SCORE.HOME.MINUS',
+            'SAGI.SCORE.AWAY.PLUS',
+            'SAGI.EVENT.UNDO_LAST'
+          )
+          foreach($token in $required){
+            if($m -notmatch [regex]::Escape($token)){ throw "Phase-2 MATCH ENGINE contract missing: $token" }
+          }
+          if($m -notmatch [regex]::Escape("if(Test-SagiPenaltyActive -State $state)")){ throw 'Penalty score lock missing' }
+          if($m -notmatch [regex]::Escape('Clear-SagiOwnedEvent')){ throw 'Owned-event safe cleanup missing' }
 
       - name: Run dry plan
         shell: pwsh
