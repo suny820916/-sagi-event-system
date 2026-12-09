@@ -17,7 +17,7 @@ body{min-height:100dvh;overflow:hidden}
 .teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}.team{font-size:12px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team.away{text-align:right}
 .scoreline{font-size:27px;font-weight:950;min-width:78px;text-align:center}.meta{display:flex;justify-content:space-between;margin-top:5px;color:var(--m);font-size:9px}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tab{border:1px solid #303030;background:#111;color:#888;border-radius:11px;padding:8px 5px;font-size:11px;font-weight:900}.tab.on{color:#111;background:linear-gradient(135deg,#b89445,#e2c872);border-color:#c6a957}
-.pages{flex:1;min-height:0;position:relative}.page{display:none;height:100%;flex-direction:column;gap:7px}.page.on{display:flex}
+.pages{flex:1;min-height:0;position:relative;isolation:isolate}.page{display:none!important;height:100%;min-height:0;flex-direction:column;gap:7px;visibility:hidden;opacity:0}.page.on{display:flex!important;visibility:visible;opacity:1}
 .section{display:flex;align-items:center;justify-content:space-between}.label{font-size:9px;color:var(--m);font-weight:900;letter-spacing:.08em}.state{font-size:9px;color:var(--ok)}
 .btn{border:1px solid var(--l);background:var(--p);color:var(--t);border-radius:13px;min-height:54px;padding:8px;font-size:12px;font-weight:850;display:flex;flex-direction:column;justify-content:center;gap:2px;touch-action:manipulation}
 .btn small{font-size:8px;color:var(--m);font-weight:650}.btn:active{transform:scale(.985)}.btn:disabled{opacity:.4;transform:none}
@@ -275,8 +275,12 @@ q('#cancelConfirm').onclick=()=>{pending=null;q('#confirm').classList.remove('on
 q('#goConfirm').onclick=()=>{const x=pending;pending=null;q('#confirm').classList.remove('on');if(x)execute(x.command,x.payload)};
 
 qa('.tab').forEach(b=>b.onclick=()=>{
-  if(busy)return;qa('.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  qa('.page').forEach(x=>x.classList.remove('on'));q('#page-'+b.dataset.tab).classList.add('on')
+  if(busy)return;
+  qa('.page').forEach(x=>x.classList.remove('on'));
+  qa('.tab').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  const next=q('#page-'+b.dataset.tab);
+  if(next)next.classList.add('on')
 });
 
 function toggleSide(prefix,side){
