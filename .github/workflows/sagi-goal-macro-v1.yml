@@ -169,7 +169,7 @@ jobs:
           }
           if($m -notmatch [regex]::Escape('if(Test-SagiPenaltyActive -State $state)')){ throw 'Penalty score lock missing' }
           if($m -notmatch [regex]::Escape('Clear-SagiOwnedEvent')){ throw 'Owned-event safe cleanup missing' }
-          if($m -notmatch [regex]::Escape("Set-SagiProperty -Object $stateNext -Name 'clock' -Value $clockNext")){ throw 'Period change must sync RC2 clock.period' }
+          if($m -notmatch [regex]::Escape("Set-SagiProperty -Object `$stateNext -Name 'clock' -Value `$clockNext")){ throw 'Period change must sync RC2 clock.period' }
           if($m -notmatch [regex]::Escape('if($fresh.clock -and ($order -contains [string]$fresh.clock.period))')){ throw 'Period change must prefer live RC2 clock.period' }
 
       - name: Run dry plan
