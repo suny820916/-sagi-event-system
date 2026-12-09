@@ -1513,7 +1513,6 @@ function Invoke-SagiMatchQuickControl {
     [switch]$DryRun
   )
   $bridge=Resolve-SagiBridge -Config $GoalConfig
-  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
 
   if($Action -eq 'STOPPAGE_SET'){
     if($null -eq $Minutes){throw 'minutes is required for stoppage time.'}
@@ -1525,15 +1524,24 @@ function Invoke-SagiMatchQuickControl {
   }
 
   if($Action -eq 'EMERGENCY_MAIN'){
-    $stopOk=$true;$stopError=''
-    try{$null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayStopEvents' -Channel 'A' -Label 'UTC emergency stop Replay A'}catch{$stopOk=$false;$stopError=$_.Exception.Message}
-    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
-    $next=Copy-SagiJsonObject $fresh
-    Set-SagiProperty -Object $next -Name 'event' -Value $null
-    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    # Emergency priority: put CAM1 on-air first. Cleanup must never delay the visual rescue.
     $cam=Invoke-SagiCommand -Config $CompanionConfig -Command 'SAGI.CAM.1'
     if(-not $cam.ok){throw $cam.error}
-    return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.SAFE.MAIN';revision=$ack.revision;stopOk=$stopOk;stopError=$stopError;cameraRoute=$cam.route}
+
+    $stopOk=$true;$stopError=''
+    try{$null=Invoke-SagiVmixReplayDirect -CompanionConfig $CompanionConfig -FunctionName 'ReplayStopEvents' -Channel 'A' -Label 'UTC emergency stop Replay A'}catch{$stopOk=$false;$stopError=$_.Exception.Message}
+
+    $revision=$null
+    try{
+      $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+      $next=Copy-SagiJsonObject $fresh
+      Set-SagiProperty -Object $next -Name 'event' -Value $null
+      $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+      $revision=$ack.revision
+    }catch{
+      # CAM1 is already safe/on-air; state cleanup is best-effort and must not undo the rescue.
+    }
+    return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.SAFE.MAIN';revision=$revision;stopOk=$stopOk;stopError=$stopError;cameraRoute=$cam.route}
   }
 
   $lock=$null
