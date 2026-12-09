@@ -158,7 +158,7 @@ jobs:
           foreach($token in $required){
             if($m -notmatch [regex]::Escape($token)){ throw "Phase-2 MATCH ENGINE contract missing: $token" }
           }
-          if($m -notmatch [regex]::Escape("if(Test-SagiPenaltyActive -State $state)")){ throw 'Penalty score lock missing' }
+          if($m -notmatch [regex]::Escape('if(Test-SagiPenaltyActive -State $state)')){ throw 'Penalty score lock missing' }
           if($m -notmatch [regex]::Escape('Clear-SagiOwnedEvent')){ throw 'Owned-event safe cleanup missing' }
 
       - name: Run dry plan
