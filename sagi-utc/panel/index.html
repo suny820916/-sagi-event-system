@@ -33,11 +33,14 @@ body{min-height:100dvh;overflow:hidden}
 .mini{border:1px solid #3a3a3a;background:#111;color:#ddd;border-radius:9px;font-size:15px;font-weight:900}.undo{border-color:#664b35;color:#e8b17e}
 .clockBox{padding:6px}.clockHead{display:grid;grid-template-columns:1fr 86px;gap:7px;align-items:center}.clockValue{font-size:25px;font-weight:950;font-variant-numeric:tabular-nums;letter-spacing:.04em}.clockInput{width:100%;border:1px solid #353535;border-radius:9px;background:#090909;color:#eee;padding:7px;text-align:center;font-size:12px;font-weight:850;font-variant-numeric:tabular-nums}.clockBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.clockBtn{border:1px solid #3a3a3a;background:#111;color:#ddd;border-radius:9px;min-height:34px;font-size:10px;font-weight:900}.clockBtn.start{border-color:#315440;color:#8fe0ac}.clockBtn.pause{border-color:#4a4a4a}.clockBtn.set{border-color:#66552f;color:#ecd17e}.clockBtn.reset{border-color:#653b3b;color:#f09292}
 .replayBox{padding:7px}.replaySeconds{display:grid;grid-template-columns:88px 1fr;gap:7px}.replayBtnGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.replayBtnGrid .btn{min-height:47px}.hlBtn{border-color:#5c4d27;color:#efd17f}.refBtn{border-color:#6b4330;background:linear-gradient(135deg,#22130e,#121212);color:#ffb48e}.refList{display:flex;flex-direction:column;gap:5px}.refRow{display:grid;grid-template-columns:48px minmax(0,1fr) 50px;gap:6px;align-items:center;border:1px solid #2d2d2d;background:#0d0d0d;border-radius:9px;padding:6px}.refTime{font-size:10px;font-weight:950;color:#e6c979}.refMeta{min-width:0;font-size:9px;color:#bbb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.refPlay{border:1px solid #5c4931;background:#18130d;color:#e9cb7a;border-radius:7px;min-height:29px;font-size:9px;font-weight:900}.empty{font-size:9px;color:#777;padding:7px 2px}.replayHint{font-size:8px;color:#777;line-height:1.4}
-.cams{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.cams .btn{min-height:49px;text-align:center;align-items:center}.cams strong{font-size:12px}
+.cams{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.cams .btn{min-height:45px;text-align:center;align-items:center}.cams strong{font-size:12px}
+.quickbar{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.quickbar button{border:1px solid #343434;background:#111;color:#ddd;border-radius:10px;min-height:38px;padding:5px 3px;font-size:9px;font-weight:950;touch-action:manipulation}.quickbar .star{border-color:#6c562b;color:#f1d47e}.quickbar .abort{border-color:#5b3d35;color:#f2a98f}.quickbar .safe{border-color:#7a3030;background:#211010;color:#ff9292}
+.quickControl{display:grid;grid-template-columns:1fr 1fr;gap:6px}.quickControl button{min-height:38px;border:1px solid #3b3b3b;border-radius:10px;background:#111;color:#ddd;font-size:10px;font-weight:900}.quickControl .boardOn{border-color:#42634e;color:#91dcaa}.quickControl .clearGfx{border-color:#594538;color:#e9ba8e}
+.compactDetails{border:1px solid #2e2e2e;border-radius:10px;background:#0f0f0f;padding:0 7px}.compactDetails summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:34px;font-size:10px;font-weight:900;color:#ccc}.compactDetails summary::-webkit-details-marker{display:none}.stoppageGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:0 0 6px}.stoppageGrid button{min-height:31px;border:1px solid #4b4531;background:#15130d;color:#e7cb7d;border-radius:8px;font-size:10px;font-weight:900}.stoppageCustom{display:grid;grid-template-columns:1fr 66px 52px;gap:5px;padding-bottom:7px}.stoppageCustom input{min-width:0;border:1px solid #353535;border-radius:8px;background:#090909;color:#eee;padding:7px;text-align:center}.stoppageCustom button{border:1px solid #3c3c3c;background:#141414;color:#ddd;border-radius:8px;font-size:9px;font-weight:900}
 .status{background:var(--p2);border:1px solid var(--l);border-radius:12px;padding:8px 9px;min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:8px}.statusText{font-size:9px;color:#c7c7c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.statusText.bad{color:var(--bad)}
 .spinner{display:none;width:13px;height:13px;border:2px solid #444;border-top-color:var(--g);border-radius:50%;animation:spin .8s linear infinite;flex:0 0 auto}.busy .spinner{display:block}@keyframes spin{to{transform:rotate(360deg)}}
 .confirm{position:fixed;inset:0;background:#000c;display:none;align-items:flex-end;justify-content:center;padding:10px;z-index:30}.confirm.on{display:flex}.sheet{width:min(520px,100%);background:#141414;border:1px solid #333;border-radius:17px;padding:13px}.sheet h3{margin:0 0 5px;font-size:16px}.sheet p{margin:0 0 11px;color:#999;font-size:10px;line-height:1.5}.sheetBtns{display:grid;grid-template-columns:1fr 1fr;gap:7px}.sheet button{border:0;border-radius:10px;padding:12px;font-weight:900}.cancel{background:#292929;color:#ddd}.go{background:linear-gradient(135deg,#b89445,#e2c872);color:#111}
-@media(max-height:650px){.app{gap:5px}.top{min-height:27px}.score{padding:7px}.scoreline{font-size:23px}.tab{padding:6px}.btn{min-height:45px}.cams .btn{min-height:42px}.box{padding:6px;gap:5px}.status{min-height:30px}}
+@media(max-height:650px){.app{gap:4px}.top{min-height:25px}.score{padding:6px}.scoreline{font-size:22px}.tab{padding:5px}.btn{min-height:42px}.cams .btn{min-height:38px}.quickbar button{min-height:34px}.box{padding:5px;gap:4px}.status{min-height:28px}}
 </style>
 </head>
 <body>
@@ -135,12 +138,15 @@ body{min-height:100dvh;overflow:hidden}
       </div>
 
       <div class="section"><span class="label">REFEREE REVIEW</span><span id="refereeCount" class="state">裁判事件 0</span></div>
-      <button id="refereeMark" class="btn refBtn" type="button"><strong>⚑ 裁判事件</strong><small>立即保存前 12 秒 · 不播出</small></button>
+      <div class="grid2">
+        <button id="refereeMark" class="btn refBtn" type="button"><strong>⚑ 裁判事件</strong><small>保存前 12 秒 · 不播出</small></button>
+        <button id="refereeLatest" class="btn" type="button"><strong>最近裁判回看</strong><small>直接调刚才事件</small></button>
+      </div>
       <div id="refereeList" class="refList"><div class="empty">暂无裁判事件</div></div>
 
       <div class="grid2">
-        <button class="btn cmd" data-command="SAGI.REPLAY.RETURN"><strong>回主画面</strong><small>立即退出回放</small></button>
-        <button class="btn cmd" data-command="SAGI.CAM.1"><strong>安全主机位</strong><small>CAM 1</small></button>
+        <button id="replayAbort" class="btn" type="button"><strong>终止回放</strong><small>停止 Replay → 回主</small></button>
+        <button class="btn cmd" data-command="SAGI.REPLAY.RETURN"><strong>回主画面</strong><small>Return Main</small></button>
       </div>
     </section>
 
@@ -160,6 +166,28 @@ body{min-height:100dvh;overflow:hidden}
         </div>
       </div>
 
+      <div class="section"><span class="label">LIVE CONTROL</span><span id="scoreboardState" class="state">比分牌 --</span></div>
+      <div class="quickControl">
+        <button id="scoreboardToggle" type="button">比分牌 开/关</button>
+        <button id="clearGraphics" class="clearGfx" type="button">清除当前图形</button>
+      </div>
+
+      <details class="compactDetails">
+        <summary><span>补时设置</span><span id="stoppageState">未设置</span></summary>
+        <div class="stoppageGrid">
+          <button type="button" data-stoppage="1">+1</button>
+          <button type="button" data-stoppage="2">+2</button>
+          <button type="button" data-stoppage="3">+3</button>
+          <button type="button" data-stoppage="4">+4</button>
+          <button type="button" data-stoppage="5">+5</button>
+        </div>
+        <div class="stoppageCustom">
+          <input id="stoppageCustom" inputmode="numeric" min="0" max="30" placeholder="自定义分钟">
+          <button id="stoppageSet" type="button">设置</button>
+          <button id="stoppageClear" type="button">清除</button>
+        </div>
+      </details>
+
       <div class="section"><span class="label">MATCH STATE</span><span class="state">比赛阶段</span></div>
       <div class="grid3">
         <button id="periodBtn" class="btn phase" type="button"><strong>下一阶段</strong><small id="periodNextText">→ 下半场</small></button>
@@ -171,7 +199,7 @@ body{min-height:100dvh;overflow:hidden}
       <div class="box">
         <div class="scoreFix"><span id="fixHomeName" class="name">主队</span><button class="mini" data-score-command="SAGI.SCORE.HOME.MINUS">−</button><span id="fixHomeScore" class="num">0</span><button class="mini" data-score-command="SAGI.SCORE.HOME.PLUS">＋</button></div>
         <div class="scoreFix"><span id="fixAwayName" class="name">客队</span><button class="mini" data-score-command="SAGI.SCORE.AWAY.MINUS">−</button><span id="fixAwayScore" class="num">0</span><button class="mini" data-score-command="SAGI.SCORE.AWAY.PLUS">＋</button></div>
-        <button id="undoBtn" class="btn undo" type="button"><strong>撤销上一比赛事件</strong><small>恢复该事件之前的比分 / 红牌状态</small></button>
+        <button id="undoBtn" class="btn undo" type="button"><strong>撤销比赛事件</strong><small id="undoDesc">暂无可撤销事件</small></button>
       </div>
     </section>
   </div>
@@ -181,6 +209,13 @@ body{min-height:100dvh;overflow:hidden}
     <button class="btn cmd" data-command="SAGI.CAM.1"><strong>主机位</strong><small>CAM 1</small></button>
     <button class="btn cmd" data-command="SAGI.CAM.2"><strong>2号机位</strong><small>CAM 2</small></button>
     <button class="btn cmd" data-command="SAGI.CAM.3"><strong>3号机位</strong><small>CAM 3</small></button>
+  </div>
+
+  <div class="quickbar">
+    <button class="cmd" data-command="SAGI.CAM.1" type="button">主机位</button>
+    <button id="quickHighlight" class="star" type="button">★ 精彩时刻</button>
+    <button id="quickAbort" class="abort" data-always="1" type="button">终止回放</button>
+    <button id="quickSafe" class="safe" data-always="1" type="button">紧急回主</button>
   </div>
 
   <div class="status"><div id="statusText" class="statusText">UTC 正在连接 MATCH ENGINE…</div><div class="spinner"></div></div>
@@ -204,7 +239,7 @@ const PERIOD_NEXT={'1H':'下半场','2H':'加时上半场','ET1':'加时下半�
 function setStatus(t,bad=false){const e=q('#statusText');e.textContent=t;e.classList.toggle('bad',bad)}
 function setBusy(v,msg=''){
   busy=v;q('#app').classList.toggle('busy',v);
-  qa('button,select,input').forEach(x=>{if(!x.closest('#confirm'))x.disabled=v});
+  qa('button,select,input').forEach(x=>{if(!x.closest('#confirm')&&x.dataset.always!=='1')x.disabled=v});
   if(msg)setStatus(msg);
 }
 async function api(path,opt){
@@ -222,6 +257,16 @@ async function execute(command,payload={}){
     return d;
   }catch(e){setStatus('执行失败 · '+e.message,true);return null}
   finally{setBusy(false);setTimeout(refresh,180)}
+}
+async function fireFast(command,payload={}){
+  const t=Date.now();
+  try{
+    setStatus('紧急执行 · '+command+' …');
+    const d=await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,...payload})});
+    setStatus('完成 · '+command+' · '+(Date.now()-t)+'ms');
+    setTimeout(refresh,120);
+    return d
+  }catch(e){setStatus('执行失败 · '+e.message,true);return null}
 }
 function ask(title,command,payload={},desc='确认后立即写入当前比赛状态。'){
   if(busy)return;pending={command,payload};q('#confirmTitle').textContent=title;q('#confirmDesc').textContent=desc;q('#confirm').classList.add('on')
@@ -296,6 +341,12 @@ q('#clockSetBtn').onclick=()=>{
 q('#clockReset').onclick=()=>ask('确认计时归零','SAGI.CLOCK.RESET',{},'比赛时间将归零到 00:00，并暂停计时。');
 
 
+q('#quickHighlight').onclick=()=>execute('SAGI.REPLAY.HIGHLIGHT.CAPTURE',{seconds:8});
+q('#quickAbort').onclick=()=>fireFast('SAGI.REPLAY.ABORT');
+q('#quickSafe').onclick=()=>fireFast('SAGI.SAFE.MAIN');
+q('#replayAbort').onclick=()=>execute('SAGI.REPLAY.ABORT');
+q('#refereeLatest').onclick=()=>execute('SAGI.REPLAY.REFEREE.LATEST');
+
 q('#replayGenerate').onclick=()=>{
   const sec=Number(q('#replaySeconds').value)||8;
   execute('SAGI.REPLAY.GENERATE',{seconds:sec})
@@ -322,11 +373,32 @@ function renderReplayPanel(s){
   qa('.refPlay').forEach(b=>b.onclick=()=>ask('回看裁判事件','SAGI.REPLAY.REFEREE.PLAY',{markerId:b.dataset.markerId},'该事件将直接播放到直播输出。'))
 }
 
+q('#scoreboardToggle').onclick=()=>execute('SAGI.SCOREBOARD.TOGGLE');
+q('#clearGraphics').onclick=()=>execute('SAGI.GRAPHICS.CLEAR_CURRENT');
+qa('[data-stoppage]').forEach(b=>b.onclick=()=>execute('SAGI.MATCH.STOPPAGE.SET',{minutes:Number(b.dataset.stoppage)||0}));
+q('#stoppageSet').onclick=()=>{
+  const n=Number(q('#stoppageCustom').value);
+  if(!Number.isInteger(n)||n<0||n>30){setStatus('补时请输入 0–30 分钟',true);return}
+  execute('SAGI.MATCH.STOPPAGE.SET',{minutes:n})
+};
+q('#stoppageClear').onclick=()=>execute('SAGI.MATCH.STOPPAGE.SET',{minutes:0});
+
 q('#periodBtn').onclick=()=>ask('确认切换比赛阶段','SAGI.MATCH.PERIOD.NEXT',{},'按 上半场 → 下半场 → 加时上半场 → 加时下半场 循环。');
 q('#halfBtn').onclick=()=>ask('确认进入半场','SAGI.MATCH.HALF_TIME',{},'将暂停比赛计时并播放已有半场图形。');
 q('#fullBtn').onclick=()=>ask('确认进入全场','SAGI.MATCH.FULL_TIME',{},'将暂停比赛计时并播放已有全场图形。');
 qa('[data-score-command]').forEach(b=>b.onclick=()=>ask('确认比分纠错',b.dataset.scoreCommand,{},'只修改比分，不触发 GOAL 动画或回放。'));
-q('#undoBtn').onclick=()=>ask('确认撤销上一比赛事件','SAGI.EVENT.UNDO_LAST',{},'恢复上一条比赛事件之前的比分和红牌状态；不会重播画面。');
+q('#undoBtn').onclick=()=>{
+  const d=(lastStatus&&lastStatus.undoAvailable)?('将撤销：'+undoText(lastStatus)+'。恢复该事件之前的比分 / 红牌状态。'):'当前没有可撤销比赛事件。';
+  if(!(lastStatus&&lastStatus.undoAvailable)){setStatus('暂无可撤销比赛事件',true);return}
+  ask('确认撤销比赛事件','SAGI.EVENT.UNDO_LAST',{},d)
+};
+
+function undoText(s){
+  const names={GOAL:'进球',YELLOW:'黄牌',RED:'红牌',SUB:'换人',HALF_TIME:'半场',FULL_TIME:'全场'};
+  const type=names[s.undoType]||s.undoType||'比赛事件';
+  const who=s.undoPlayer||s.undoTeam||'';
+  return [s.undoAt||'',type,who].filter(Boolean).join(' · ')
+}
 
 async function refresh(){
   if(busy)return;
@@ -340,6 +412,12 @@ async function refresh(){
     const clockText=s.clockText||formatClockSeconds(s.clockSeconds||0);
     q('#matchClockTop').textContent=clockText;q('#clockValue').textContent=clockText;
     q('#clockRunState').textContent=s.clockRunning?'运行中':'已暂停';
+    q('#scoreboardState').textContent=s.scoreboardVisible?'比分牌 ON':'比分牌 OFF';
+    q('#scoreboardToggle').textContent=s.scoreboardVisible?'隐藏比分牌':'显示比分牌';
+    q('#scoreboardToggle').classList.toggle('boardOn',!!s.scoreboardVisible);
+    q('#stoppageState').textContent=s.stoppageTime?('+'+String(s.stoppageTime).replace(/^\+/,'')):'未设置';
+    q('#undoBtn').disabled=!s.undoAvailable;
+    q('#undoDesc').textContent=s.undoAvailable?('上一事件：'+undoText(s)):'暂无可撤销事件';
     renderReplayPanel(s);
     q('#periodNextText').textContent='→ '+(PERIOD_NEXT[p]||'下一阶段');
     q('#revision').textContent='APEX '+(s.revision??'--');
