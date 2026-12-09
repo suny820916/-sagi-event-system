@@ -262,3 +262,17 @@ CI run #51:
 `PHONE UTC -> MATCH ENGINE -> APEX / Companion -> RC2 Graphics -> vMix`
 
 完整比赛控制链已通过真机联合验收。
+
+
+## UTC V2.0.1 CLOCK CONTROL FOLLOW-UP — PHYSICAL TEST PENDING
+
+在完整联合测试后发现 UTC 手机控制页遗漏独立比赛计时按钮。原有 RC2 计时能力正常，但尚未通过 UTC 暴露。
+
+现已增量补充以下语义控制，不修改已 PASS 的比赛链路：
+- `SAGI.CLOCK.START`：开始 / 继续计时
+- `SAGI.CLOCK.PAUSE`：暂停计时
+- `SAGI.CLOCK.SET`：设置比赛时间，保持当前运行 / 暂停状态
+- `SAGI.CLOCK.RESET`：归零并暂停
+- UTC 顶部与控制页实时显示当前比赛时间
+
+CI 已通过。以上计时控制仍需真机验收，因此 **V2.0.1 最终冻结暂缓**；计时四项 PASS 后再恢复最终冻结标记。
