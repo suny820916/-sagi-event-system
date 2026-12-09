@@ -88,6 +88,13 @@ jobs:
             'SAGI.REPLAY.REFEREE.PLAY',
             'SAGI.REPLAY.HIGHLIGHTS.HALF',
             'SAGI.REPLAY.HIGHLIGHTS.FULL',
+            'SAGI.REPLAY.HIGHLIGHT.CAPTURE',
+            'SAGI.REPLAY.ABORT',
+            'SAGI.REPLAY.REFEREE.LATEST',
+            'SAGI.SCOREBOARD.TOGGLE',
+            'SAGI.GRAPHICS.CLEAR_CURRENT',
+            'SAGI.SAFE.MAIN',
+            'SAGI.MATCH.STOPPAGE.SET',
             'SAGI.REPLAY.RETURN',
             '/api/status',
             '/api/players',
@@ -120,6 +127,13 @@ jobs:
             'SAGI.CAM.2',
             'SAGI.CAM.3',
             'SAGI.REPLAY.PLAY',
+            'SAGI.REPLAY.HIGHLIGHT.CAPTURE',
+            'SAGI.REPLAY.ABORT',
+            'SAGI.REPLAY.REFEREE.LATEST',
+            'SAGI.SCOREBOARD.TOGGLE',
+            'SAGI.GRAPHICS.CLEAR_CURRENT',
+            'SAGI.SAFE.MAIN',
+            'SAGI.MATCH.STOPPAGE.SET',
             'SAGI.REPLAY.RETURN',
             '/api/status',
             '/api/players',
@@ -207,6 +221,40 @@ jobs:
           $html = Get-Content 'sagi-utc/panel/index.html' -Raw
           foreach($token in @('data-tab="replay"','生成回放','加入精彩','半场精彩','全场精彩','裁判事件')){
             if($html -notmatch [regex]::Escape($token)){ throw "Replay panel contract missing: $token" }
+          }
+
+      - name: Validate UTC single-operator quick controls
+        shell: pwsh
+        run: |
+          $m = Get-Content 'match-engine-poc/Sagi.MatchEngine.psm1' -Raw
+          foreach($token in @(
+            'function Invoke-SagiReplayCaptureHighlight',
+            'function Invoke-SagiReplayAbort',
+            'function Invoke-SagiLatestRefereeReplay',
+            'function Invoke-SagiMatchQuickControl',
+            'SAGI.REPLAY.HIGHLIGHT.CAPTURE',
+            'SAGI.REPLAY.ABORT',
+            'SAGI.REPLAY.REFEREE.LATEST',
+            'SAGI.SCOREBOARD.TOGGLE',
+            'SAGI.GRAPHICS.CLEAR_CURRENT',
+            'SAGI.SAFE.MAIN',
+            'SAGI.MATCH.STOPPAGE.SET'
+          )){
+            if($m -notmatch [regex]::Escape($token)){ throw "Quick-control MATCH ENGINE contract missing: $token" }
+          }
+          $html = Get-Content 'sagi-utc/panel/index.html' -Raw
+          foreach($token in @(
+            'class="quickbar"',
+            '★ 精彩时刻',
+            '终止回放',
+            '紧急回主',
+            '最近裁判回看',
+            '比分牌 开/关',
+            '清除当前图形',
+            '补时设置',
+            '上一事件：'
+          )){
+            if($html -notmatch [regex]::Escape($token)){ throw "Quick-control UTC panel contract missing: $token" }
           }
 
       - name: Run dry plan
