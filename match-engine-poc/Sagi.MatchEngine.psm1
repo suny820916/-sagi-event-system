@@ -126,7 +126,7 @@ function Resolve-SagiBridge {
       if ($looksLikeApex) { return $base }
     } catch {}
   }
-  throw 'SAGI Bridge not found on 127.0.0.1:8100-8120. Start the stable BROADCAST Bridge first.'
+  throw 'SAGI APEX not found at configured bridgeCandidates (current RC2 should be http://127.0.0.1:28190). Start SAGI RC2/APEX first.'
 }
 
 function Get-SagiMatchday {
