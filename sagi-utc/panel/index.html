@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>SAGI UTC · 比赛控制</title>
+<style>
+:root{
+  --bg:#090909;--panel:#121212;--panel2:#171717;--line:#2a2a2a;
+  --text:#f5f5f2;--muted:#8c8c8c;--gold:#d8bd72;--gold2:#a88945;
+  --ok:#69c894;--bad:#dc7777;--red:#ff2c2c;--blue:#54a8ff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+body{min-height:100dvh;overflow:hidden}
+.app{width:min(540px,100%);height:100dvh;margin:auto;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;gap:9px}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:38px}
+.brand{font-weight:950;letter-spacing:.08em;font-size:17px}.brand b{color:var(--gold)}.live{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:10px}.dot{width:7px;height:7px;border-radius:50%;background:var(--bad)}.dot.ok{background:var(--ok)}
+.score{background:radial-gradient(circle at 100% 0%,#d8bd7218,transparent 44%),var(--panel);border:1px solid var(--line);border-radius:17px;padding:12px}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}.team{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team.away{text-align:right}.scoreline{font-size:29px;font-weight:950;letter-spacing:.03em;min-width:80px;text-align:center}
+.meta{display:flex;justify-content:space-between;margin-top:6px;color:var(--muted);font-size:9px}
+.goalrow{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:15px;min-height:62px;padding:10px;font-size:13px;font-weight:850;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:3px;touch-action:manipulation}
+.btn small{font-size:9px;color:var(--muted);font-weight:650}.btn:active{transform:scale(.985)}.btn[disabled]{opacity:.42;transform:none}
+.goal.home{border-color:#614b21;background:linear-gradient(135deg,#201a0e,#121212)}.goal.away{border-color:#334b60;background:linear-gradient(135deg,#101922,#121212)}
+.goal .big{font-size:17px}.goal.home .big{color:#f0d58b}.goal.away .big{color:#8dc8ff}
+.section{display:flex;align-items:center;justify-content:space-between;margin-top:1px}.label{font-size:9px;color:var(--muted);font-weight:850;letter-spacing:.08em}.state{font-size:9px;color:var(--ok)}
+.cams{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cams .btn{text-align:center;align-items:center;min-height:58px;padding:8px}.cams strong{font-size:14px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bottom .btn{min-height:58px}.return{border-color:#3a4a3f}.replay{border-color:#4b3c55}
+.spacer{flex:1;min-height:1px}
+.status{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:9px 10px;min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px}.statusText{font-size:10px;color:#c7c7c7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.statusText.bad{color:var(--bad)}.spinner{display:none;width:14px;height:14px;border:2px solid #444;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;flex:0 0 auto}.busy .spinner{display:block}@keyframes spin{to{transform:rotate(360deg)}}
+.confirm{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;padding:12px;z-index:20}.confirm.open{display:flex}.sheet{width:min(520px,100%);background:#141414;border:1px solid #333;border-radius:19px;padding:14px}.sheet h3{margin:0 0 5px;font-size:17px}.sheet p{margin:0 0 12px;color:#999;font-size:11px;line-height:1.55}.sheetBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet button{border:0;border-radius:12px;padding:13px;font-weight:900}.cancel{background:#292929;color:#ddd}.confirmGo{background:linear-gradient(135deg,#b89445,#e2c872);color:#111}
+@media(max-height:620px){.app{gap:6px}.score{padding:9px}.scoreline{font-size:25px}.btn{min-height:51px}.goalrow .btn{min-height:55px}.cams .btn,.bottom .btn{min-height:48px}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top">
+    <div class="brand">SAGI <b>UTC</b></div>
+    <div class="live"><span id="healthDot" class="dot"></span><span id="healthText">连接中</span></div>
+  </div>
+
+  <section class="score">
+    <div class="teams">
+      <div id="homeName" class="team">主队</div>
+      <div id="score" class="scoreline">– : –</div>
+      <div id="awayName" class="team away">客队</div>
+    </div>
+    <div class="meta"><span id="revision">APEX --</span><span>UTC V1 · MATCH ENGINE</span></div>
+  </section>
+
+  <div class="goalrow">
+    <button class="btn goal home command" data-command="SAGI.GOAL.REPLAY.HOME" data-confirm="主队进球+回放">
+      <span class="big">主队 +1 · GOAL</span><small>生成回放 → 动画 → 回放 → 回主</small>
+    </button>
+    <button class="btn goal away command" data-command="SAGI.GOAL.REPLAY.AWAY" data-confirm="客队进球+回放">
+      <span class="big">客队 +1 · GOAL</span><small>生成回放 → 动画 → 回放 → 回主</small>
+    </button>
+  </div>
+
+  <div class="section"><span class="label">CAMERAS</span><span class="state">高频机位</span></div>
+  <div class="cams">
+    <button class="btn command" data-command="SAGI.CAM.1"><strong>主机位</strong><small>CAM 1</small></button>
+    <button class="btn command" data-command="SAGI.CAM.2"><strong>2号机位</strong><small>CAM 2</small></button>
+    <button class="btn command" data-command="SAGI.CAM.3"><strong>3号机位</strong><small>CAM 3</small></button>
+  </div>
+
+  <div class="section"><span class="label">REPLAY</span><span class="state">手动控制</span></div>
+  <div class="bottom">
+    <button class="btn replay command" data-command="SAGI.REPLAY.PLAY"><strong>最近回放</strong><small>播放最新 Replay Event</small></button>
+    <button class="btn return command" data-command="SAGI.REPLAY.RETURN"><strong>回主画面</strong><small>Return Main</small></button>
+  </div>
+
+  <div class="spacer"></div>
+  <div class="status" id="statusBox"><div id="statusText" class="statusText">UTC 正在连接 MATCH ENGINE…</div><div class="spinner"></div></div>
+</div>
+
+<div id="confirm" class="confirm">
+  <div class="sheet">
+    <h3 id="confirmTitle">确认执行</h3>
+    <p>这是比赛事实操作。确认后将立即执行完整 MATCH ENGINE 链路。</p>
+    <div class="sheetBtns"><button class="cancel" id="cancelBtn">取消</button><button class="confirmGo" id="confirmBtn">确认执行</button></div>
+  </div>
+</div>
+
+<script>
+const q=s=>document.querySelector(s), qa=s=>Array.from(document.querySelectorAll(s));
+let pending=null,busy=false;
+
+function setBusy(v,msg){
+  busy=v; q('#app').classList.toggle('busy',v);
+  qa('.command').forEach(b=>b.disabled=v);
+  if(msg) setStatus(msg,false);
+}
+function setStatus(msg,bad=false){
+  const e=q('#statusText'); e.textContent=msg; e.classList.toggle('bad',bad);
+}
+async function api(path,opt){
+  const r=await fetch(path,opt);
+  const txt=await r.text();
+  let data={}; try{data=JSON.parse(txt)}catch(e){data={ok:false,error:txt||('HTTP '+r.status)}}
+  if(!r.ok || data.ok===false) throw new Error(data.error||('HTTP '+r.status));
+  return data;
+}
+async function refresh(){
+  if(busy)return;
+  try{
+    const s=await api('/api/status');
+    q('#homeName').textContent=s.home||'主队';
+    q('#awayName').textContent=s.away||'客队';
+    q('#score').textContent=(s.homeScore??0)+' : '+(s.awayScore??0);
+    q('#revision').textContent='APEX '+(s.revision??'--');
+    const ok=!!(s.apex&&s.companion&&s.vmix);
+    q('#healthDot').classList.toggle('ok',ok);
+    q('#healthText').textContent=ok?'全部在线':'连接异常';
+    if(!busy)setStatus(ok?'MATCH ENGINE 就绪':'部分设备未连接',!ok);
+  }catch(e){
+    q('#healthDot').classList.remove('ok'); q('#healthText').textContent='离线';
+    setStatus(e.message,true);
+  }
+}
+async function execute(command){
+  setBusy(true,'正在执行 '+command+' …');
+  const started=Date.now();
+  try{
+    const data=await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command})});
+    const ms=Date.now()-started;
+    setStatus('完成 · '+command+' · '+(data.route||data.command||'OK')+' · '+ms+'ms');
+  }catch(e){
+    setStatus('执行失败 · '+e.message,true);
+  }finally{
+    setBusy(false); setTimeout(refresh,220);
+  }
+}
+qa('.command').forEach(btn=>btn.addEventListener('click',()=>{
+  if(busy)return;
+  const cmd=btn.dataset.command;
+  if(btn.dataset.confirm){
+    pending=cmd; q('#confirmTitle').textContent='确认 '+btn.dataset.confirm;
+    q('#confirm').classList.add('open');
+  }else execute(cmd);
+}));
+q('#cancelBtn').onclick=()=>{pending=null;q('#confirm').classList.remove('open')};
+q('#confirmBtn').onclick=()=>{const c=pending;pending=null;q('#confirm').classList.remove('open');if(c)execute(c)};
+refresh(); setInterval(refresh,1500);
+</script>
+</body>
+</html>
