@@ -1,0 +1,136 @@
+param(
+  [int]$Port=28210
+)
+
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot=Split-Path -Parent $root
+$engineRoot=Join-Path $repoRoot 'match-engine-poc'
+$companionRoot=Join-Path $repoRoot 'companion-poc'
+$panelPath=Join-Path $root 'panel\index.html'
+
+Import-Module (Join-Path $engineRoot 'Sagi.MatchEngine.psm1') -Force
+Import-Module (Join-Path $companionRoot 'Sagi.Companion.psm1') -Force
+
+$goalCfgPath=Join-Path $engineRoot 'goal-macro.json'
+if(-not (Test-Path $goalCfgPath)){Copy-Item (Join-Path $engineRoot 'goal-macro.example.json') $goalCfgPath}
+$companionCfgPath=Join-Path $companionRoot 'config.json'
+if(-not (Test-Path $companionCfgPath)){Copy-Item (Join-Path $companionRoot 'config.example.json') $companionCfgPath}
+
+$goal=Get-SagiGoalConfig -Path $goalCfgPath
+$companion=Get-SagiCompanionConfig -Path $companionCfgPath
+$listener=[System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any,$Port)
+
+function Send-Response($Stream,[int]$Status,[string]$ContentType,[string]$Body){
+  $reason=if($Status -eq 200){'OK'}elseif($Status -eq 400){'Bad Request'}elseif($Status -eq 404){'Not Found'}else{'Internal Server Error'}
+  $bytes=[Text.Encoding]::UTF8.GetBytes($Body)
+  $head="HTTP/1.1 $Status $reason`r`nContent-Type: $ContentType; charset=utf-8`r`nContent-Length: $($bytes.Length)`r`nCache-Control: no-store`r`nConnection: close`r`n`r`n"
+  $h=[Text.Encoding]::ASCII.GetBytes($head)
+  $Stream.Write($h,0,$h.Length);$Stream.Write($bytes,0,$bytes.Length);$Stream.Flush()
+}
+
+function Json($Obj){ return ($Obj|ConvertTo-Json -Depth 50 -Compress) }
+
+function Get-LanIp(){
+  try{
+    $ips=[System.Net.Dns]::GetHostAddresses([System.Net.Dns]::GetHostName())|Where-Object{$_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and -not $_.IPAddressToString.StartsWith('127.')}
+    if($ips){return $ips[0].IPAddressToString}
+  }catch{}
+  return '127.0.0.1'
+}
+
+$listener.Start()
+$lanIp=Get-LanIp
+Write-Host ''
+Write-Host '============================================================' -ForegroundColor Cyan
+Write-Host ' SAGI UTC V1 · PHONE CONTROL PANEL' -ForegroundColor Cyan
+Write-Host '============================================================' -ForegroundColor Cyan
+Write-Host ('Local : http://127.0.0.1:'+$Port) -ForegroundColor Green
+Write-Host ('Phone : http://'+$lanIp+':'+$Port) -ForegroundColor Green
+Write-Host 'Keep this window open. Ctrl+C stops UTC.' -ForegroundColor Yellow
+Write-Host ''
+
+try{
+  while($true){
+    $client=$listener.AcceptTcpClient()
+    try{
+      $stream=$client.GetStream()
+      $reader=[IO.StreamReader]::new($stream,[Text.Encoding]::UTF8,$false,4096,$true)
+      $requestLine=$reader.ReadLine()
+      if([string]::IsNullOrWhiteSpace($requestLine)){continue}
+      $parts=$requestLine.Split(' ')
+      $method=$parts[0].ToUpperInvariant()
+      $path=$parts[1].Split('?')[0]
+      $contentLength=0
+      while($true){
+        $line=$reader.ReadLine()
+        if([string]::IsNullOrEmpty($line)){break}
+        if($line -match '^Content-Length:\s*(\d+)$'){$contentLength=[int]$Matches[1]}
+      }
+      $body=''
+      if($contentLength -gt 0){
+        $buf=New-Object char[] $contentLength
+        $read=0
+        while($read -lt $contentLength){
+          $n=$reader.Read($buf,$read,$contentLength-$read)
+          if($n -le 0){break}
+          $read+=$n
+        }
+        $body=-join $buf[0..([Math]::Max(0,$read-1))]
+      }
+
+      if($method -eq 'GET' -and ($path -eq '/' -or $path -eq '/index.html')){
+        Send-Response $stream 200 'text/html' ([IO.File]::ReadAllText($panelPath,[Text.Encoding]::UTF8))
+        continue
+      }
+
+      if($method -eq 'GET' -and $path -eq '/api/status'){
+        try{
+          $bridge=Resolve-SagiBridge -Config $goal
+          $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+          $health=Test-SagiCompanionHealth -Config $companion
+          $homeName=if($state.home){[string]$state.home}elseif($state.homeShort){[string]$state.homeShort}else{'HOME'}
+          $awayName=if($state.away){[string]$state.away}elseif($state.awayShort){[string]$state.awayShort}else{'AWAY'}
+          $out=[pscustomobject]@{
+            ok=$true;apex=$true;companion=[bool]$health.companionReachable;vmix=[bool]($health.vmixConnectionGood -or $health.vmixDirectReachable);
+            home=$homeName;away=$awayName;homeScore=[int]$state.homeScore;awayScore=[int]$state.awayScore;revision=[long]$state.revision
+          }
+          Send-Response $stream 200 'application/json' (Json $out)
+        }catch{
+          Send-Response $stream 500 'application/json' (Json ([pscustomobject]@{ok=$false;error=$_.Exception.Message}))
+        }
+        continue
+      }
+
+      if($method -eq 'POST' -and $path -eq '/api/command'){
+        try{
+          $req=$body|ConvertFrom-Json
+          $command=[string]$req.command
+          $allowed=@('SAGI.GOAL.REPLAY.HOME','SAGI.GOAL.REPLAY.AWAY','SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN')
+          if(-not ($allowed -contains $command)){throw 'Unsupported UTC command.'}
+
+          if($command -like 'SAGI.GOAL.REPLAY.*'){
+            $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion
+            if(-not $result.ok){throw $result.error}
+            Send-Response $stream 200 'application/json' (Json $result)
+          }else{
+            $result=Invoke-SagiCommand -Config $companion -Command $command
+            if(-not $result.ok){throw $result.error}
+            Send-Response $stream 200 'application/json' (Json $result)
+          }
+        }catch{
+          Send-Response $stream 500 'application/json' (Json ([pscustomobject]@{ok=$false;error=$_.Exception.Message}))
+        }
+        continue
+      }
+
+      Send-Response $stream 404 'text/plain' 'Not Found'
+    }catch{
+      try{Send-Response $stream 500 'application/json' (Json ([pscustomobject]@{ok=$false;error=$_.Exception.Message}))}catch{}
+    }finally{
+      try{$client.Close()}catch{}
+    }
+  }
+}finally{
+  $listener.Stop()
+}
