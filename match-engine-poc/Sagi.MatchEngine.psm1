@@ -987,7 +987,12 @@ function Invoke-SagiPeriodNext {
   if(Test-SagiPenaltyActive -State $state){throw 'Match period is locked while penalty shootout is active.'}
   $order=@('1H','2H','ET1','ET2')
   $current='1H'
-  try{if($order -contains [string]$state.period){$current=[string]$state.period}}catch{}
+  # RC2 score bug renders from clock.period. Prefer that live graphics field when present,
+  # then fall back to the legacy/top-level period used by UTC status.
+  try{
+    if($state.clock -and ($order -contains [string]$state.clock.period)){$current=[string]$state.clock.period}
+    elseif($order -contains [string]$state.period){$current=[string]$state.period}
+  }catch{try{if($order -contains [string]$state.period){$current=[string]$state.period}}catch{}}
   $idx=[Array]::IndexOf($order,$current)
   $next=$order[($idx+1)%$order.Count]
   if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.MATCH.PERIOD.NEXT';from=$current;to=$next}}
@@ -996,11 +1001,28 @@ function Invoke-SagiPeriodNext {
     $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
     $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
     if(Test-SagiPenaltyActive -State $fresh){throw 'Match period is locked while penalty shootout is active.'}
-    $current='1H';try{if($order -contains [string]$fresh.period){$current=[string]$fresh.period}}catch{}
+    $current='1H'
+    try{
+      if($fresh.clock -and ($order -contains [string]$fresh.clock.period)){$current=[string]$fresh.clock.period}
+      elseif($order -contains [string]$fresh.period){$current=[string]$fresh.period}
+    }catch{try{if($order -contains [string]$fresh.period){$current=[string]$fresh.period}}catch{}}
     $idx=[Array]::IndexOf($order,$current);$next=$order[($idx+1)%$order.Count]
     $stateNext=Copy-SagiJsonObject $fresh
     Set-SagiProperty -Object $stateNext -Name 'period' -Value $next
     Set-SagiProperty -Object $stateNext -Name 'penaltyBasePeriod' -Value $next
+
+    # Keep the RC2 graphics clock contract in lockstep with UTC's top-level period.
+    # Re-anchor a running clock at the same elapsed time so changing period never jumps or pauses it.
+    $clockSeconds=Get-SagiClockSeconds -State $stateNext
+    $clockRunning=$false
+    try{$clockRunning=[bool]$stateNext.clock.running}catch{try{$clockRunning=[bool]$stateNext.clockRunning}catch{}}
+    $clockNext=[pscustomobject][ordered]@{
+      baseSeconds=$clockSeconds
+      running=$clockRunning
+      startedAt=if($clockRunning){[DateTime]::UtcNow.ToString('o')}else{$null}
+      period=$next
+    }
+    Set-SagiProperty -Object $stateNext -Name 'clock' -Value $clockNext
     Set-SagiProperty -Object $stateNext -Name 'scoreboardVisible' -Value $true
     $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $stateNext
     return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.MATCH.PERIOD.NEXT';from=$current;to=$next;revision=$ack.revision}
