@@ -474,20 +474,37 @@ function Add-SagiGoalReplayToHighlightsBestEffort {
 }
 
 
+$script:SagiBridgeCacheBase=''
+$script:SagiBridgeCacheKey=''
+$script:SagiBridgeCacheAt=[DateTime]::MinValue
+
 function Resolve-SagiBridge {
   [CmdletBinding()]
   param([Parameter(Mandatory=$true)]$Config)
 
-  foreach ($candidate in @($Config.bridgeCandidates)) {
-    $base=([string]$candidate).TrimEnd('/')
-    if ([string]::IsNullOrWhiteSpace($base)) { continue }
+  $candidates=@($Config.bridgeCandidates | ForEach-Object { ([string]$_).TrimEnd('/') } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+  $cacheKey=($candidates -join '|')
+  if(
+    -not [string]::IsNullOrWhiteSpace($script:SagiBridgeCacheBase) -and
+    $script:SagiBridgeCacheKey -eq $cacheKey -and
+    (([DateTime]::UtcNow-$script:SagiBridgeCacheAt).TotalSeconds -lt 8)
+  ){
+    return $script:SagiBridgeCacheBase
+  }
+
+  foreach ($base in $candidates) {
     try {
-      $r=Invoke-SagiJsonHttpRetry -Uri ($base+'/api/matchday?goalProbe='+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) -Method GET -TimeoutMs 5000 -Attempts 4
+      $r=Invoke-SagiJsonHttpRetry -Uri ($base+'/api/matchday?goalProbe='+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) -Method GET -TimeoutMs 1500 -Attempts 2
       $h=$r.Content | ConvertFrom-Json
       $looksLikeApex=$false
       try { if($h.ok -eq $true){$looksLikeApex=$true} } catch {}
       try { if($h.PSObject.Properties['commandId'] -or $h.PSObject.Properties['fixtureKey'] -or $h.PSObject.Properties['homeScore']){$looksLikeApex=$true} } catch {}
-      if ($looksLikeApex) { return $base }
+      if ($looksLikeApex) {
+        $script:SagiBridgeCacheBase=$base
+        $script:SagiBridgeCacheKey=$cacheKey
+        $script:SagiBridgeCacheAt=[DateTime]::UtcNow
+        return $base
+      }
     } catch {}
   }
   throw 'SAGI APEX not found at configured bridgeCandidates (current RC2 should be http://127.0.0.1:28190). Start SAGI RC2/APEX first.'
@@ -526,7 +543,8 @@ function Publish-SagiMatchday {
   [CmdletBinding()]
   param(
     [Parameter(Mandatory=$true)][string]$BridgeBaseUrl,
-    [Parameter(Mandatory=$true)]$State
+    [Parameter(Mandatory=$true)]$State,
+    $KnownRemote=$null
   )
 
   # APEX LIVE contract:
@@ -534,7 +552,8 @@ function Publish-SagiMatchday {
   # - Every NEW match event uses current remote revision + 1.
   # - Every event gets a new commandId.
   # - HTTP 409 is a conflict: do not force or blind-retry; re-read Bridge and abort.
-  $remote=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl
+  $remote=$KnownRemote
+  if($null -eq $remote){$remote=Get-SagiMatchday -BridgeBaseUrl $BridgeBaseUrl}
   if($null -eq $remote){ throw 'APEX matchday state is empty.' }
 
   $currentRevision=0
@@ -1784,12 +1803,14 @@ function Invoke-SagiScoreCorrection {
     [switch]$DryRun
   )
   $bridge=Resolve-SagiBridge -Config $GoalConfig
-  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
-  if(Test-SagiPenaltyActive -State $state){throw 'Regular score is locked while penalty shootout is active.'}
-  $oldH=[int]$state.homeScore;$oldA=[int]$state.awayScore
-  $newH=$oldH;$newA=$oldA
-  if($Side -eq 'HOME'){$newH=[Math]::Max(0,[Math]::Min(99,$oldH+$Delta))}else{$newA=[Math]::Max(0,[Math]::Min(99,$oldA+$Delta))}
-  if($DryRun){return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.SCORE.'+$Side+'.'+($(if($Delta -gt 0){'PLUS'}else{'MINUS'})));before=($oldH.ToString()+':'+$oldA);after=($newH.ToString()+':'+$newA)}}
+  if($DryRun){
+    $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+    if(Test-SagiPenaltyActive -State $state){throw 'Regular score is locked while penalty shootout is active.'}
+    $oldH=[int]$state.homeScore;$oldA=[int]$state.awayScore
+    $newH=$oldH;$newA=$oldA
+    if($Side -eq 'HOME'){$newH=[Math]::Max(0,[Math]::Min(99,$oldH+$Delta))}else{$newA=[Math]::Max(0,[Math]::Min(99,$oldA+$Delta))}
+    return [pscustomobject]@{ok=$true;dryRun=$true;command=('SAGI.SCORE.'+$Side+'.'+($(if($Delta -gt 0){'PLUS'}else{'MINUS'})));before=($oldH.ToString()+':'+$oldA);after=($newH.ToString()+':'+$newA)}
+  }
   $lock=$null
   try{
     $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
@@ -1801,7 +1822,7 @@ function Invoke-SagiScoreCorrection {
     Set-SagiProperty -Object $next -Name 'homeScore' -Value $newH
     Set-SagiProperty -Object $next -Name 'awayScore' -Value $newA
     Set-SagiProperty -Object $next -Name 'scoreboardVisible' -Value $true
-    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next -KnownRemote $fresh
     $fixture='';try{$fixture=[string]$fresh.fixtureKey}catch{}
     Write-SagiScoreCorrectionBaseline ([pscustomobject]@{
       fixtureKey=$fixture;beforeHome=$oldH;beforeAway=$oldA;afterHome=$newH;afterAway=$newA;
@@ -1867,7 +1888,7 @@ function Invoke-SagiMatchQuickControl {
       $text=if([int]$Minutes -le 0){''}else{[string][int]$Minutes}
       Set-SagiProperty -Object $next -Name 'stoppageTime' -Value $text
     }
-    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next -KnownRemote $fresh
     $result=[ordered]@{ok=$true;dryRun=$false;revision=$ack.revision}
     if($Action -eq 'SCOREBOARD_TOGGLE'){
       $result.command='SAGI.SCOREBOARD.TOGGLE'
