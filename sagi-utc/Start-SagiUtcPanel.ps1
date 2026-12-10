@@ -133,6 +133,34 @@ try{
           $scoreboardVisible=$false;$stoppageTime=''
           try{$scoreboardVisible=[bool]$state.scoreboardVisible}catch{}
           try{$stoppageTime=[string]$state.stoppageTime}catch{}
+          $homePen=0;$awayPen=0;$penaltyStarted=$false;$penaltyVisible=$false
+          $penaltyRounds=5;$penaltyFirstSide='HOME';$penaltyHistory=@()
+          $penaltyFinished=$false;$penaltyWinner='';$penaltyNextSide=''
+          $penaltyRound=1;$penaltySuddenDeath=$false
+          try{$homePen=[int]$state.homePen}catch{}
+          try{$awayPen=[int]$state.awayPen}catch{}
+          try{$penaltyStarted=[bool]$state.penaltyShootout.started}catch{}
+          try{$penaltyVisible=[bool]$state.simplePenalty.visible}catch{}
+          try{$penaltyRounds=[int]$state.penaltyShootout.rounds}catch{}
+          if(@(3,5) -notcontains $penaltyRounds){$penaltyRounds=5}
+          try{$penaltyFirstSide=([string]$state.penaltyShootout.firstSide).ToUpperInvariant()}catch{}
+          if(@('HOME','AWAY') -notcontains $penaltyFirstSide){$penaltyFirstSide='HOME'}
+          try{$penaltyHistory=@($state.penaltyShootout.history)}catch{}
+          try{$penaltyFinished=[bool]$state.penaltyShootout.finished}catch{}
+          try{$penaltyWinner=[string]$state.penaltyShootout.winner}catch{}
+          $penHomeAttempts=0;$penAwayAttempts=0
+          foreach($pk in $penaltyHistory){
+            $ps=([string]$pk.side).ToUpperInvariant()
+            if($ps -eq 'HOME'){$penHomeAttempts++}
+            elseif($ps -eq 'AWAY'){$penAwayAttempts++}
+          }
+          $penaltyRound=[Math]::Min($penHomeAttempts,$penAwayAttempts)+1
+          $penaltySuddenDeath=([Math]::Min($penHomeAttempts,$penAwayAttempts) -ge $penaltyRounds -or [Math]::Max($penHomeAttempts,$penAwayAttempts) -gt $penaltyRounds)
+          if($penaltyStarted -and -not $penaltyFinished){
+            if(($penaltyHistory.Count % 2) -eq 0){$penaltyNextSide=$penaltyFirstSide}
+            else{$penaltyNextSide=if($penaltyFirstSide -eq 'HOME'){'AWAY'}else{'HOME'}}
+          }
+
           $undoAvailable=$false;$undoType='';$undoAt='';$undoTeam='';$undoPlayer=''
           try{
             $log=@($state.eventLog)
@@ -171,6 +199,10 @@ try{
             period=$period;homeRedCards=$homeRed;awayRedCards=$awayRed;
             clockSeconds=$clockSeconds;clockRunning=$clockRunning;clockText=$clockText;
             scoreboardVisible=$scoreboardVisible;stoppageTime=$stoppageTime;
+            homePen=$homePen;awayPen=$awayPen;penaltyStarted=$penaltyStarted;penaltyVisible=$penaltyVisible;
+            penaltyRounds=$penaltyRounds;penaltyFirstSide=$penaltyFirstSide;penaltyHistory=@($penaltyHistory);
+            penaltyFinished=$penaltyFinished;penaltyWinner=$penaltyWinner;penaltyNextSide=$penaltyNextSide;
+            penaltyRound=$penaltyRound;penaltySuddenDeath=$penaltySuddenDeath;
             undoAvailable=$undoAvailable;undoType=$undoType;undoAt=$undoAt;undoTeam=$undoTeam;undoPlayer=$undoPlayer;
             replayMarkers=$replayMarkers;highlightCount=$highlightCount;refereeCount=$refereeCount;
             revision=[long]$state.revision
@@ -215,6 +247,8 @@ try{
             'SAGI.EVENT.YELLOW.HOME','SAGI.EVENT.YELLOW.AWAY',
             'SAGI.EVENT.RED.HOME','SAGI.EVENT.RED.AWAY',
             'SAGI.SUB.HOME','SAGI.SUB.AWAY',
+            'SAGI.PENALTY.START','SAGI.PENALTY.HOME.GOAL','SAGI.PENALTY.HOME.MISS','SAGI.PENALTY.AWAY.GOAL','SAGI.PENALTY.AWAY.MISS',
+            'SAGI.PENALTY.UNDO','SAGI.PENALTY.TOGGLE','SAGI.PENALTY.RESET',
             'SAGI.MATCH.HALF_TIME','SAGI.MATCH.FULL_TIME','SAGI.MATCH.PERIOD.NEXT',
             'SAGI.CLOCK.START','SAGI.CLOCK.PAUSE','SAGI.CLOCK.RESET','SAGI.CLOCK.SET',
             'SAGI.REPLAY.LATEST.PLAY','SAGI.REPLAY.GENERATE','SAGI.REPLAY.HIGHLIGHT.ADD','SAGI.REPLAY.HIGHLIGHT.CAPTURE',
