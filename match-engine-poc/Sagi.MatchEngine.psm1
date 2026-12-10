@@ -1178,6 +1178,288 @@ function Test-SagiPenaltyActive {
   return $false
 }
 
+
+function Get-SagiPenaltyStats {
+  param($Penalty)
+  $homeAttempts=0;$awayAttempts=0;$homeGoals=0;$awayGoals=0
+  foreach($x in @($Penalty.history)){
+    $side=([string]$x.side).ToUpperInvariant()
+    $result=([string]$x.result).ToUpperInvariant()
+    if($side -eq 'HOME'){
+      $homeAttempts++
+      if($result -eq 'GOAL'){$homeGoals++}
+    }elseif($side -eq 'AWAY'){
+      $awayAttempts++
+      if($result -eq 'GOAL'){$awayGoals++}
+    }
+  }
+  return [pscustomobject]@{
+    homeAttempts=$homeAttempts;awayAttempts=$awayAttempts;
+    homeGoals=$homeGoals;awayGoals=$awayGoals
+  }
+}
+
+function Update-SagiPenaltyEvaluation {
+  param($Penalty)
+  $p=Copy-SagiJsonObject $Penalty
+  $rounds=5
+  try{$rounds=[int]$p.rounds}catch{}
+  if(@(3,5) -notcontains $rounds){$rounds=5}
+  Set-SagiProperty -Object $p -Name 'rounds' -Value $rounds
+  $st=Get-SagiPenaltyStats -Penalty $p
+  $winner=''
+  if($st.homeAttempts -le $rounds -and $st.awayAttempts -le $rounds){
+    $remH=[Math]::Max(0,$rounds-$st.homeAttempts)
+    $remA=[Math]::Max(0,$rounds-$st.awayAttempts)
+    if($st.homeGoals -gt ($st.awayGoals+$remA)){$winner='HOME'}
+    elseif($st.awayGoals -gt ($st.homeGoals+$remH)){$winner='AWAY'}
+  }
+  if([string]::IsNullOrWhiteSpace($winner) -and
+     $st.homeAttempts -eq $st.awayAttempts -and
+     $st.homeAttempts -ge $rounds -and
+     $st.homeGoals -ne $st.awayGoals){
+    $winner=if($st.homeGoals -gt $st.awayGoals){'HOME'}else{'AWAY'}
+  }
+  Set-SagiProperty -Object $p -Name 'winner' -Value $winner
+  Set-SagiProperty -Object $p -Name 'finished' -Value (-not [string]::IsNullOrWhiteSpace($winner))
+  return $p
+}
+
+function Get-SagiPenaltyState {
+  param($State)
+  $started=$false;$rounds=5;$firstSide='HOME';$history=@()
+  try{$started=[bool]$State.penaltyShootout.started}catch{}
+  try{$rounds=[int]$State.penaltyShootout.rounds}catch{}
+  if(@(3,5) -notcontains $rounds){$rounds=5}
+  try{$firstSide=([string]$State.penaltyShootout.firstSide).ToUpperInvariant()}catch{}
+  if(@('HOME','AWAY') -notcontains $firstSide){$firstSide='HOME'}
+  try{$history=@($State.penaltyShootout.history)}catch{}
+  $clean=@()
+  $expected=$firstSide
+  foreach($x in $history){
+    $side=([string]$x.side).ToUpperInvariant()
+    $result=([string]$x.result).ToUpperInvariant()
+    if(@('HOME','AWAY') -notcontains $side){continue}
+    if(@('GOAL','MISS') -notcontains $result){continue}
+    if($side -ne $expected){break}
+    $kickId='';$at=''
+    try{$kickId=[string]$x.kickId}catch{}
+    try{$at=[string]$x.at}catch{}
+    $clean+=,[pscustomobject][ordered]@{
+      kickId=$kickId;side=$side;result=$result;at=$at
+    }
+    $expected=if($expected -eq 'HOME'){'AWAY'}else{'HOME'}
+  }
+  $p=[pscustomobject][ordered]@{
+    started=$started;rounds=$rounds;firstSide=$firstSide;
+    history=@($clean);winner='';finished=$false
+  }
+  return (Update-SagiPenaltyEvaluation -Penalty $p)
+}
+
+function Get-SagiPenaltyNextSide {
+  param($Penalty)
+  $p=Update-SagiPenaltyEvaluation -Penalty $Penalty
+  if([bool]$p.finished){return ''}
+  $first=if(([string]$p.firstSide).ToUpperInvariant() -eq 'AWAY'){'AWAY'}else{'HOME'}
+  return $(if(@($p.history).Count%2 -eq 0){$first}else{if($first -eq 'HOME'){'AWAY'}else{'HOME'}})
+}
+
+function Get-SagiPenaltyCurrentRound {
+  param($Penalty)
+  $st=Get-SagiPenaltyStats -Penalty $Penalty
+  return ([Math]::Min($st.homeAttempts,$st.awayAttempts)+1)
+}
+
+function Test-SagiPenaltySuddenDeath {
+  param($Penalty)
+  $p=Update-SagiPenaltyEvaluation -Penalty $Penalty
+  $st=Get-SagiPenaltyStats -Penalty $p
+  $rounds=[int]$p.rounds
+  return ([Math]::Min($st.homeAttempts,$st.awayAttempts) -ge $rounds -or [Math]::Max($st.homeAttempts,$st.awayAttempts) -gt $rounds)
+}
+
+function Set-SagiPenaltyOnState {
+  param(
+    [Parameter(Mandatory=$true)]$State,
+    [Parameter(Mandatory=$true)]$Penalty,
+    [bool]$Visible=$true
+  )
+  $next=Copy-SagiJsonObject $State
+  $p=Update-SagiPenaltyEvaluation -Penalty $Penalty
+  $st=Get-SagiPenaltyStats -Penalty $p
+
+  $basePeriod='2H'
+  try{
+    $candidate=[string]$next.penaltyBasePeriod
+    if(@('1H','2H','ET1','ET2') -contains $candidate){$basePeriod=$candidate}
+    else{
+      $candidate=[string]$next.period
+      if(@('1H','2H','ET1','ET2') -contains $candidate){$basePeriod=$candidate}
+    }
+  }catch{}
+  Set-SagiProperty -Object $next -Name 'penaltyBasePeriod' -Value $basePeriod
+  Set-SagiProperty -Object $next -Name 'penaltyShootout' -Value $p
+  Set-SagiProperty -Object $next -Name 'homePen' -Value ([int]$st.homeGoals)
+  Set-SagiProperty -Object $next -Name 'awayPen' -Value ([int]$st.awayGoals)
+
+  $simple=[pscustomobject][ordered]@{
+    visible=$Visible
+    home=[int]$st.homeGoals
+    away=[int]$st.awayGoals
+    history=@($p.history)
+    round=[Math]::Max($st.homeAttempts,$st.awayAttempts)
+    suddenDeath=(Test-SagiPenaltySuddenDeath -Penalty $p)
+    slots=[Math]::Max(5,[Math]::Max($st.homeAttempts,$st.awayAttempts))
+    nextSide=(Get-SagiPenaltyNextSide -Penalty $p)
+    finished=[bool]$p.finished
+    winner=[string]$p.winner
+  }
+  Set-SagiProperty -Object $next -Name 'simplePenalty' -Value $simple
+
+  if([bool]$p.started -or @($p.history).Count -gt 0){
+    $seconds=0
+    try{$seconds=Get-SagiClockSeconds -State $next}catch{}
+    Set-SagiProperty -Object $next -Name 'period' -Value 'PEN'
+    Set-SagiProperty -Object $next -Name 'clockBase' -Value $seconds
+    Set-SagiProperty -Object $next -Name 'clockRunning' -Value $false
+    Set-SagiProperty -Object $next -Name 'clockStartedAt' -Value 0
+    $clock=[pscustomobject][ordered]@{baseSeconds=$seconds;running=$false;startedAt=$null;period='PEN'}
+    Set-SagiProperty -Object $next -Name 'clock' -Value $clock
+    Set-SagiProperty -Object $next -Name 'scoreboardVisible' -Value $true
+  }
+  return $next
+}
+
+function Invoke-SagiPenaltyControl {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [Parameter(Mandatory=$true)]
+    [ValidateSet('START','HOME_GOAL','HOME_MISS','AWAY_GOAL','AWAY_MISS','UNDO','TOGGLE','RESET')]
+    [string]$Action,
+    [ValidateSet('HOME','AWAY')][string]$FirstSide='HOME',
+    [ValidateSet(3,5)][int]$Rounds=5,
+    [switch]$DryRun
+  )
+
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $state=Get-SagiMatchday -BridgeBaseUrl $bridge
+  $p=Get-SagiPenaltyState -State $state
+  $visible=$false
+  try{$visible=[bool]$state.simplePenalty.visible}catch{}
+
+  if($DryRun){
+    return [pscustomobject]@{
+      ok=$true;dryRun=$true;command=('SAGI.PENALTY.'+$Action);
+      started=[bool]$p.started;visible=$visible;nextSide=(Get-SagiPenaltyNextSide -Penalty $p)
+    }
+  }
+
+  $lock=$null
+  try{
+    $lock=Enter-SagiGoalLock -TimeoutMs ([int]$GoalConfig.safety.lockTimeoutMs)
+    $fresh=Get-SagiMatchday -BridgeBaseUrl $bridge
+    $p=Get-SagiPenaltyState -State $fresh
+    $visible=$false
+    try{$visible=[bool]$fresh.simplePenalty.visible}catch{}
+
+    if($Action -eq 'RESET'){
+      $restore='2H'
+      try{
+        $candidate=[string]$fresh.penaltyBasePeriod
+        if(@('1H','2H','ET1','ET2') -contains $candidate){$restore=$candidate}
+      }catch{}
+      $next=Copy-SagiJsonObject $fresh
+      $empty=[pscustomobject][ordered]@{
+        started=$false;rounds=$Rounds;firstSide=$FirstSide;history=@();winner='';finished=$false
+      }
+      $simple=[pscustomobject][ordered]@{
+        visible=$false;home=0;away=0;history=@();round=0;suddenDeath=$false;
+        slots=5;nextSide='';finished=$false;winner=''
+      }
+      Set-SagiProperty -Object $next -Name 'penaltyShootout' -Value $empty
+      Set-SagiProperty -Object $next -Name 'simplePenalty' -Value $simple
+      Set-SagiProperty -Object $next -Name 'homePen' -Value 0
+      Set-SagiProperty -Object $next -Name 'awayPen' -Value 0
+      Set-SagiProperty -Object $next -Name 'period' -Value $restore
+      $seconds=0
+      try{$seconds=Get-SagiClockSeconds -State $next}catch{}
+      Set-SagiProperty -Object $next -Name 'clockBase' -Value $seconds
+      Set-SagiProperty -Object $next -Name 'clockRunning' -Value $false
+      Set-SagiProperty -Object $next -Name 'clockStartedAt' -Value 0
+      $clock=[pscustomobject][ordered]@{baseSeconds=$seconds;running=$false;startedAt=$null;period=$restore}
+      Set-SagiProperty -Object $next -Name 'clock' -Value $clock
+      $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+      return [pscustomobject]@{
+        ok=$true;dryRun=$false;command='SAGI.PENALTY.RESET';
+        homePen=0;awayPen=0;period=$restore;revision=$ack.revision
+      }
+    }
+
+    if($Action -eq 'START'){
+      if(@($p.history).Count -eq 0){
+        Set-SagiProperty -Object $p -Name 'firstSide' -Value $FirstSide
+        Set-SagiProperty -Object $p -Name 'rounds' -Value $Rounds
+      }
+      Set-SagiProperty -Object $p -Name 'started' -Value $true
+      $p=Update-SagiPenaltyEvaluation -Penalty $p
+      $visible=$true
+    }
+    elseif($Action -eq 'TOGGLE'){
+      if(-not [bool]$p.started -and @($p.history).Count -eq 0){throw 'Start penalty shootout before toggling its scoreboard.'}
+      $visible=-not $visible
+    }
+    elseif($Action -eq 'UNDO'){
+      $hist=@($p.history)
+      if($hist.Count -eq 0){throw 'No penalty kick to undo.'}
+      $newHistory=@()
+      if($hist.Count -gt 1){$newHistory=@($hist[0..($hist.Count-2)])}
+      Set-SagiProperty -Object $p -Name 'history' -Value $newHistory
+      Set-SagiProperty -Object $p -Name 'started' -Value $true
+      $p=Update-SagiPenaltyEvaluation -Penalty $p
+    }
+    else{
+      $side=if($Action.StartsWith('AWAY_')){'AWAY'}else{'HOME'}
+      $result=if($Action.EndsWith('_MISS')){'MISS'}else{'GOAL'}
+      if(-not [bool]$p.started){
+        Set-SagiProperty -Object $p -Name 'started' -Value $true
+        Set-SagiProperty -Object $p -Name 'firstSide' -Value $side
+        Set-SagiProperty -Object $p -Name 'rounds' -Value $Rounds
+      }
+      $p=Update-SagiPenaltyEvaluation -Penalty $p
+      if([bool]$p.finished){throw 'Penalty shootout is already finished.'}
+      $expected=Get-SagiPenaltyNextSide -Penalty $p
+      if($side -ne $expected){throw ('Wrong penalty side. Next side is '+$expected+'.')}
+      $hist=@($p.history)
+      $hist+=,[pscustomobject][ordered]@{
+        kickId=('pen|'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()+'|'+[Guid]::NewGuid().ToString('N').Substring(0,6))
+        side=$side
+        result=$result
+        at=[DateTime]::UtcNow.ToString('o')
+      }
+      Set-SagiProperty -Object $p -Name 'history' -Value $hist
+      Set-SagiProperty -Object $p -Name 'started' -Value $true
+      $p=Update-SagiPenaltyEvaluation -Penalty $p
+      $visible=$true
+    }
+
+    $next=Set-SagiPenaltyOnState -State $fresh -Penalty $p -Visible:$visible
+    $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+    $st=Get-SagiPenaltyStats -Penalty $p
+    return [pscustomobject]@{
+      ok=$true;dryRun=$false;command=('SAGI.PENALTY.'+$Action);
+      homePen=[int]$st.homeGoals;awayPen=[int]$st.awayGoals;
+      visible=$visible;started=[bool]$p.started;finished=[bool]$p.finished;winner=[string]$p.winner;
+      nextSide=(Get-SagiPenaltyNextSide -Penalty $p);
+      round=(Get-SagiPenaltyCurrentRound -Penalty $p);
+      suddenDeath=(Test-SagiPenaltySuddenDeath -Penalty $p);
+      revision=$ack.revision
+    }
+  }finally{Exit-SagiGoalLock $lock}
+}
+
+
 function Invoke-SagiDisciplineEvent {
   [CmdletBinding()]
   param(
@@ -1673,6 +1955,24 @@ function Invoke-SagiSemanticCommand {
       if($null -eq $Payload){throw 'Substitution payload is required.'}
       return Invoke-SagiSubstitutionEvent -GoalConfig $GoalConfig -Side AWAY -OffId ([string]$Payload.offId) -OnId ([string]$Payload.onId) -DryRun:$DryRun
     }
+    'SAGI.PENALTY.START' {
+      $first='HOME';$rounds=5
+      if($null -ne $Payload -and $null -ne $Payload.PSObject.Properties['firstSide'] -and ([string]$Payload.firstSide).ToUpperInvariant() -eq 'AWAY'){$first='AWAY'}
+      if($null -ne $Payload -and $null -ne $Payload.PSObject.Properties['rounds'] -and [int]$Payload.rounds -eq 3){$rounds=3}
+      return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action START -FirstSide $first -Rounds $rounds -DryRun:$DryRun
+    }
+    'SAGI.PENALTY.HOME.GOAL' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action HOME_GOAL -DryRun:$DryRun }
+    'SAGI.PENALTY.HOME.MISS' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action HOME_MISS -DryRun:$DryRun }
+    'SAGI.PENALTY.AWAY.GOAL' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action AWAY_GOAL -DryRun:$DryRun }
+    'SAGI.PENALTY.AWAY.MISS' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action AWAY_MISS -DryRun:$DryRun }
+    'SAGI.PENALTY.UNDO' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action UNDO -DryRun:$DryRun }
+    'SAGI.PENALTY.TOGGLE' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action TOGGLE -DryRun:$DryRun }
+    'SAGI.PENALTY.RESET' {
+      $first='HOME';$rounds=5
+      if($null -ne $Payload -and $null -ne $Payload.PSObject.Properties['firstSide'] -and ([string]$Payload.firstSide).ToUpperInvariant() -eq 'AWAY'){$first='AWAY'}
+      if($null -ne $Payload -and $null -ne $Payload.PSObject.Properties['rounds'] -and [int]$Payload.rounds -eq 3){$rounds=3}
+      return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action RESET -FirstSide $first -Rounds $rounds -DryRun:$DryRun
+    }
     'SAGI.MATCH.HALF_TIME' { return Invoke-SagiMatchStateEvent -GoalConfig $GoalConfig -Type HALF_TIME -DryRun:$DryRun }
     'SAGI.MATCH.FULL_TIME' { return Invoke-SagiMatchStateEvent -GoalConfig $GoalConfig -Type FULL_TIME -DryRun:$DryRun }
     'SAGI.MATCH.PERIOD.NEXT' { return Invoke-SagiPeriodNext -GoalConfig $GoalConfig -DryRun:$DryRun }
@@ -1722,4 +2022,4 @@ function Invoke-SagiSemanticCommand {
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayLatestPlay,Invoke-SagiReplayGenerate,Invoke-SagiReplayCaptureHighlight,Invoke-SagiReplayAbort,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiLatestRefereeReplay,Invoke-SagiHighlightsPlay,Invoke-SagiMatchQuickControl,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayLatestPlay,Invoke-SagiReplayGenerate,Invoke-SagiReplayCaptureHighlight,Invoke-SagiReplayAbort,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiLatestRefereeReplay,Invoke-SagiHighlightsPlay,Invoke-SagiMatchQuickControl,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiPenaltyControl,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
