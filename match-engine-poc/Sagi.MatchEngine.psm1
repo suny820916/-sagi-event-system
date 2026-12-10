@@ -1017,6 +1017,346 @@ function Get-SagiProjectRoster {
   }
 }
 
+
+function Get-SagiObjectPropertyValue {
+  param($Object,[string]$Name,$Default=$null)
+  try{
+    if($null -ne $Object){
+      $p=$Object.PSObject.Properties[$Name]
+      if($null -ne $p){return $p.Value}
+    }
+  }catch{}
+  return $Default
+}
+
+function ConvertTo-SagiPrematchPlayer {
+  param($Player,[string]$Photo='',[switch]$StripPhoto)
+  $role=[string](Get-SagiObjectPropertyValue $Player 'role' '')
+  $position=[string](Get-SagiObjectPropertyValue $Player 'position' $role)
+  $id=[string](Get-SagiObjectPropertyValue $Player 'id' '')
+  $number=[string](Get-SagiObjectPropertyValue $Player 'number' '')
+  $name=[string](Get-SagiObjectPropertyValue $Player 'name' '')
+  if([string]::IsNullOrWhiteSpace($Photo)){$Photo=[string](Get-SagiObjectPropertyValue $Player 'photo' '')}
+  if($StripPhoto){$Photo=''}
+  return [pscustomobject][ordered]@{
+    id=$id
+    layoutKey=if(-not [string]::IsNullOrWhiteSpace($id)){$id}else{($number+'|'+$name+'|'+$role)}
+    name=$name
+    number=$number
+    role=$role
+    position=$position
+    captain=[bool](Get-SagiObjectPropertyValue $Player 'captain' $false)
+    statLabel=[string](Get-SagiObjectPropertyValue $Player 'statLabel' '')
+    statValue=[string](Get-SagiObjectPropertyValue $Player 'statValue' '')
+    squadType=[string](Get-SagiObjectPropertyValue $Player 'squadType' 'STARTER')
+    photo=$Photo
+    mediaUrl=[string](Get-SagiObjectPropertyValue $Player 'mediaUrl' '')
+    mediaAction=[string](Get-SagiObjectPropertyValue $Player 'mediaAction' 'STANDARD')
+    directorIn=[double](Get-SagiObjectPropertyValue $Player 'directorIn' 0)
+    directorOut=[double](Get-SagiObjectPropertyValue $Player 'directorOut' 0)
+    directorSpeed=[double](Get-SagiObjectPropertyValue $Player 'directorSpeed' 1)
+    directorFreeze=[bool](Get-SagiObjectPropertyValue $Player 'directorFreeze' $false)
+    directorFreezeMs=[int](Get-SagiObjectPropertyValue $Player 'directorFreezeMs' 1000)
+    directorCamera=[string](Get-SagiObjectPropertyValue $Player 'directorCamera' 'MEDIUM')
+  }
+}
+
+function Get-SagiPrematchIntroContext {
+  [CmdletBinding()]
+  param([Parameter(Mandatory=$true)]$GoalConfig)
+
+  $bridge=Resolve-SagiBridge -Config $GoalConfig
+  $project=Get-SagiActiveMatchProject -BridgeBaseUrl $bridge
+  $core=if($project.core -is [string]){([string]$project.core|ConvertFrom-Json)}else{$project.core}
+  if($null -eq $core -or $null -eq $core.teams){throw 'Active match project has no prematch teams.'}
+
+  $package=Get-SagiObjectPropertyValue $core 'package' $null
+  if($null -eq $package){$package=[pscustomobject]@{}}
+  $assets=Get-SagiObjectPropertyValue $project 'assets' $null
+  if($null -eq $assets){$assets=[pscustomobject]@{}}
+
+  $matchday=$null
+  try{$matchday=Get-SagiMatchday -BridgeBaseUrl $bridge}catch{}
+
+  $homeTeam=$core.teams.HOME
+  $awayTeam=$core.teams.AWAY
+  $homeRaw=@(Get-SagiObjectPropertyValue $homeTeam 'roster' @())
+  $awayRaw=@(Get-SagiObjectPropertyValue $awayTeam 'roster' @())
+  if(-not $homeRaw.Count -or -not $awayRaw.Count){throw 'Prematch roster is empty.'}
+
+  $photos=Get-SagiObjectPropertyValue $assets 'photos' $null
+  $photoFor={
+    param($side,$id)
+    try{
+      if($null -ne $photos){
+        $node=$photos.PSObject.Properties[$side]
+        if($null -ne $node){
+          $hit=$node.Value.PSObject.Properties[[string]$id]
+          if($null -ne $hit){return [string]$hit.Value}
+        }
+      }
+    }catch{}
+    return ''
+  }
+
+  $homePlayers=@($homeRaw|ForEach-Object{ConvertTo-SagiPrematchPlayer -Player $_ -Photo (&$photoFor 'HOME' (Get-SagiObjectPropertyValue $_ 'id' ''))})
+  $awayPlayers=@($awayRaw|ForEach-Object{ConvertTo-SagiPrematchPlayer -Player $_ -Photo (&$photoFor 'AWAY' (Get-SagiObjectPropertyValue $_ 'id' '') )})
+
+  $homeName=[string](Get-SagiObjectPropertyValue $package 'home' 'HOME')
+  $awayName=[string](Get-SagiObjectPropertyValue $package 'away' 'AWAY')
+  if($matchday){
+    try{if(-not [string]::IsNullOrWhiteSpace([string]$matchday.home)){$homeName=[string]$matchday.home}}catch{}
+    try{if(-not [string]::IsNullOrWhiteSpace([string]$matchday.away)){$awayName=[string]$matchday.away}}catch{}
+  }
+
+  $homeColor=[string](Get-SagiObjectPropertyValue $package 'homeColor' '#d8b55b')
+  $awayColor=[string](Get-SagiObjectPropertyValue $package 'awayColor' '#4c7dff')
+  if($matchday){
+    try{if(-not [string]::IsNullOrWhiteSpace([string]$matchday.homeColor)){$homeColor=[string]$matchday.homeColor}}catch{}
+    try{if(-not [string]::IsNullOrWhiteSpace([string]$matchday.awayColor)){$awayColor=[string]$matchday.awayColor}}catch{}
+  }
+
+  $homeCrest=[string](Get-SagiObjectPropertyValue $assets 'homeCrest' '')
+  $awayCrest=[string](Get-SagiObjectPropertyValue $assets 'awayCrest' '')
+  $stadium=[string](Get-SagiObjectPropertyValue $assets 'stadium' '')
+  $eventLogo=[string](Get-SagiObjectPropertyValue $assets 'eventLogo' (Get-SagiObjectPropertyValue $package 'eventLogo' ''))
+
+  Set-SagiProperty -Object $package -Name 'home' -Value $homeName
+  Set-SagiProperty -Object $package -Name 'away' -Value $awayName
+  Set-SagiProperty -Object $package -Name 'homeCrest' -Value $homeCrest
+  Set-SagiProperty -Object $package -Name 'awayCrest' -Value $awayCrest
+  Set-SagiProperty -Object $package -Name 'eventLogo' -Value $eventLogo
+  Set-SagiProperty -Object $package -Name 'homeColor' -Value $homeColor
+  Set-SagiProperty -Object $package -Name 'awayColor' -Value $awayColor
+
+  $show=@()
+  try{
+    $rawShow=Get-SagiObjectPropertyValue $project 'show' $null
+    if($rawShow){
+      $show=if($rawShow -is [string]){@(([string]$rawShow|ConvertFrom-Json))}else{@($rawShow)}
+    }
+  }catch{$show=@()}
+  if(-not $show.Count){
+    try{$show=@(Get-SagiObjectPropertyValue $core 'show' @())}catch{$show=@()}
+  }
+  if(-not $show.Count){
+    $show=@(
+      [pscustomobject]@{id='sting';group='STING';label='赛事标识';duration=2000;transition='FADE';cue='STING';enabled=$true},
+      [pscustomobject]@{id='match';group='MATCH';label='比赛信息';duration=3000;transition='FADE';cue='RISER';enabled=$true},
+      [pscustomobject]@{id='countdown';group='COUNTDOWN';label='开场倒计时';duration=5000;transition='ZOOM';cue='HIT';enabled=$true},
+      [pscustomobject]@{id='home_team';side='HOME';group='TEAM';label='主队开场';duration=2500;transition='FADE';cue='RISER';enabled=$true},
+      [pscustomobject]@{id='home_gk';side='HOME';group='GK';label='主队门将';duration=3000;transition='ZOOM';cue='HIT';enabled=$true},
+      [pscustomobject]@{id='home_df';side='HOME';group='DF';label='主队后卫';duration=4000;transition='SLIDE';cue='WHOOSH';enabled=$true},
+      [pscustomobject]@{id='home_mf';side='HOME';group='MF';label='主队中场';duration=4000;transition='SLIDE';cue='WHOOSH';enabled=$true},
+      [pscustomobject]@{id='home_fw';side='HOME';group='FW';label='主队前锋';duration=4000;transition='FADE';cue='HIT';enabled=$true},
+      [pscustomobject]@{id='home_full';side='HOME';group='FULL';label='主队完整首发';duration=6000;transition='ZOOM';cue='CROWD';enabled=$true},
+      [pscustomobject]@{id='home_sub';side='HOME';group='SUB';label='主队替补名单';duration=5000;transition='SLIDE';cue='WHOOSH';enabled=$true},
+      [pscustomobject]@{id='away_team';side='AWAY';group='TEAM';label='客队开场';duration=2500;transition='FADE';cue='RISER';enabled=$true},
+      [pscustomobject]@{id='away_gk';side='AWAY';group='GK';label='客队门将';duration=3000;transition='ZOOM';cue='HIT';enabled=$true},
+      [pscustomobject]@{id='away_df';side='AWAY';group='DF';label='客队后卫';duration=4000;transition='SLIDE';cue='WHOOSH';enabled=$true},
+      [pscustomobject]@{id='away_mf';side='AWAY';group='MF';label='客队中场';duration=4000;transition='SLIDE';cue='WHOOSH';enabled=$true},
+      [pscustomobject]@{id='away_fw';side='AWAY';group='FW';label='客队前锋';duration=4000;transition='FADE';cue='HIT';enabled=$true},
+      [pscustomobject]@{id='away_full';side='AWAY';group='FULL';label='客队完整首发';duration=6000;transition='ZOOM';cue='CROWD';enabled=$true},
+      [pscustomobject]@{id='away_sub';side='AWAY';group='SUB';label='客队替补名单';duration=5000;transition='SLIDE';cue='WHOOSH';enabled=$true}
+    )
+  }
+
+  $enabled=[System.Collections.Generic.List[object]]::new()
+  foreach($s in $show){
+    $on=$true
+    try{$on=[bool](Get-SagiObjectPropertyValue $s 'enabled' $true)}catch{}
+    if($on){$enabled.Add($s)}
+  }
+  if(-not $enabled.Count){throw 'Prematch show has no enabled steps.'}
+
+  return [pscustomobject][ordered]@{
+    bridge=$bridge
+    projectId=[string](Get-SagiObjectPropertyValue $project 'id' '')
+    package=$package
+    homeName=$homeName
+    awayName=$awayName
+    homeColor=$homeColor
+    awayColor=$awayColor
+    homeCrest=$homeCrest
+    awayCrest=$awayCrest
+    stadium=$stadium
+    homeTeam=$homeTeam
+    awayTeam=$awayTeam
+    homePlayers=$homePlayers
+    awayPlayers=$awayPlayers
+    show=$enabled.ToArray()
+  }
+}
+
+function New-SagiPrematchIntroState {
+  param(
+    [Parameter(Mandatory=$true)]$Context,
+    [Parameter(Mandatory=$true)]$Step,
+    [Parameter(Mandatory=$true)][int]$StepIndex,
+    [Parameter(Mandatory=$true)][int]$StepTotal,
+    [Parameter(Mandatory=$true)][string]$SessionId
+  )
+
+  $group=([string](Get-SagiObjectPropertyValue $Step 'group' 'TEAM')).ToUpperInvariant()
+  $side=([string](Get-SagiObjectPropertyValue $Step 'side' 'HOME')).ToUpperInvariant()
+  if(@('HOME','AWAY') -notcontains $side){$side='HOME'}
+  $duration=[Math]::Max(500,[int](Get-SagiObjectPropertyValue $Step 'duration' 1000))
+  $teamNode=if($side -eq 'AWAY'){$Context.awayTeam}else{$Context.homeTeam}
+  $all=if($side -eq 'AWAY'){@($Context.awayPlayers)}else{@($Context.homePlayers)}
+  $teamName=if($side -eq 'AWAY'){$Context.awayName}else{$Context.homeName}
+  $formation=[string](Get-SagiObjectPropertyValue $teamNode 'formation' '4-3-3')
+  $customPositions=Get-SagiObjectPropertyValue $teamNode 'customPositions' $null
+  $formationLayout=[pscustomobject]@{}
+  try{
+    if($customPositions){
+      $hit=$customPositions.PSObject.Properties[$formation]
+      if($null -ne $hit){$formationLayout=$hit.Value}
+    }
+  }catch{}
+
+  $starters=@($all|Where-Object{([string]$_.squadType).ToUpperInvariant() -ne 'SUB'})
+  $subs=@($all|Where-Object{([string]$_.squadType).ToUpperInvariant() -eq 'SUB'})
+  $players=@()
+  if($group -eq 'FULL'){
+    $players=@($starters|ForEach-Object{ConvertTo-SagiPrematchPlayer -Player $_ -StripPhoto})
+  }elseif($group -eq 'SUB'){
+    $players=@($subs|ForEach-Object{ConvertTo-SagiPrematchPlayer -Player $_ -StripPhoto})
+  }elseif(@('GK','DF','MF','FW') -contains $group){
+    $players=@($starters|Where-Object{([string]$_.role).ToUpperInvariant() -eq $group})
+  }
+
+  $crest=if($side -eq 'AWAY'){$Context.awayCrest}else{$Context.homeCrest}
+  $teamColor=if($side -eq 'AWAY'){$Context.awayColor}else{$Context.homeColor}
+  $transition=[string](Get-SagiObjectPropertyValue $Step 'transition' 'FADE')
+  if($transition -eq 'FLASH'){$transition='FADE'}
+  $cue=[string](Get-SagiObjectPropertyValue $Step 'cue' 'NONE')
+  $label=[string](Get-SagiObjectPropertyValue $Step 'label' $group)
+  $issuedAtMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+
+  $allPlayers=@($starters)
+  $subPayload=@($subs|ForEach-Object{
+    [pscustomobject][ordered]@{
+      name=[string]$_.name;number=[string]$_.number;role=[string]$_.role;position=[string]$_.position;
+      statLabel=[string]$_.statLabel;statValue=[string]$_.statValue
+    }
+  })
+
+  $matchFormat=Get-SagiObjectPropertyValue $Context.package 'matchFormat' $null
+  if($null -eq $matchFormat){$matchFormat=[pscustomobject]@{mode='11';playerCount=$starters.Count}}
+  $playerCount=[int](Get-SagiObjectPropertyValue $matchFormat 'playerCount' $starters.Count)
+  if($playerCount -le 0){$playerCount=$starters.Count}
+
+  return [pscustomobject][ordered]@{
+    commandId=($issuedAtMs.ToString()+'_'+[Guid]::NewGuid().ToString('N').Substring(0,4))
+    programGate='SAGI4311_PROGRAM'
+    onAir=$true
+    issuedAtMs=$issuedAtMs
+    expiresAtMs=($issuedAtMs+$duration+1800)
+    group=$group
+    side=$side
+    team=$teamName
+    formation=$formation
+    matchFormat=$matchFormat
+    playerCount=$playerCount
+    startingLabel=('STARTING '+$playerCount)
+    players=$players
+    formationLayout=$formationLayout
+    allPlayers=$allPlayers
+    substitutes=$subPayload
+    crest=$crest
+    stadium=$Context.stadium
+    background='tunnel'
+    teamColor=$teamColor
+    visualVersion='V4.33 RC-PROGRAM-GATE'
+    duration=$duration
+    show=[pscustomobject][ordered]@{
+      sessionId=$SessionId
+      stepIndex=$StepIndex
+      sequenceIndex=$StepIndex
+      stepTotal=$StepTotal
+      label=$label
+      side=$side
+      transition=$transition
+      cue=$cue
+      autoNext=$true
+      isFirst=($StepIndex -eq 0)
+      isLast=($StepIndex -eq ($StepTotal-1))
+    }
+    package=$Context.package
+    startedAt=[DateTime]::UtcNow.ToString('o')
+  }
+}
+
+function Publish-SagiPrematchIntroState {
+  param(
+    [Parameter(Mandatory=$true)][string]$BridgeBaseUrl,
+    [Parameter(Mandatory=$true)]$IntroState
+  )
+  $patch=[pscustomobject]@{lineupIntro=$IntroState}
+  $r=Invoke-SagiJsonHttp -Uri ($BridgeBaseUrl.TrimEnd('/')+'/api/state') -Method POST -Body $patch -TimeoutMs 2500
+  $ack=$null
+  try{$ack=$r.Content|ConvertFrom-Json}catch{}
+  if($null -ne $ack -and $ack.PSObject.Properties['ok'] -and -not [bool]$ack.ok){
+    throw 'Bridge rejected prematch graphics state.'
+  }
+  return $true
+}
+
+function Invoke-SagiPrematchFullIntro {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory=$true)]$GoalConfig,
+    [switch]$DryRun
+  )
+  $ctx=Get-SagiPrematchIntroContext -GoalConfig $GoalConfig
+  $steps=@($ctx.show)
+  $totalMs=0
+  foreach($s in $steps){$totalMs += [Math]::Max(500,[int](Get-SagiObjectPropertyValue $s 'duration' 1000))}
+  if($DryRun){
+    return [pscustomobject]@{ok=$true;dryRun=$true;command='SAGI.PREMATCH.FULL_INTRO';projectId=$ctx.projectId;steps=$steps.Count;durationMs=$totalMs}
+  }
+
+  $session='utc_'+[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  for($i=0;$i -lt $steps.Count;$i++){
+    $step=$steps[$i]
+    $state=New-SagiPrematchIntroState -Context $ctx -Step $step -StepIndex $i -StepTotal $steps.Count -SessionId $session
+    $null=Publish-SagiPrematchIntroState -BridgeBaseUrl $ctx.bridge -IntroState $state
+    Start-Sleep -Milliseconds ([int]$state.duration)
+  }
+
+  $issued=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  $clear=[pscustomobject][ordered]@{
+    commandId=($issued.ToString()+'_'+[Guid]::NewGuid().ToString('N').Substring(0,4))
+    programGate='SAGI4311_PROGRAM'
+    onAir=$true
+    issuedAtMs=$issued
+    expiresAtMs=($issued+500)
+    group='CLEAR'
+    side='HOME'
+    team=$ctx.homeName
+    formation='4-3-3'
+    matchFormat=(Get-SagiObjectPropertyValue $ctx.package 'matchFormat' ([pscustomobject]@{mode='11';playerCount=11}))
+    playerCount=11
+    startingLabel=''
+    players=@()
+    formationLayout=[pscustomobject]@{}
+    allPlayers=@()
+    substitutes=@()
+    crest=''
+    stadium=$ctx.stadium
+    background='transparent'
+    teamColor=$ctx.homeColor
+    visualVersion='V4.33 RC-PROGRAM-GATE'
+    duration=200
+    show=[pscustomobject]@{sessionId=$session;stepIndex=-1;sequenceIndex=-1;stepTotal=1;label='完整出场结束自动清屏';side='HOME';transition='CUT';cue='NONE';autoNext=$false;isFirst=$false;isLast=$true}
+    package=$ctx.package
+    startedAt=[DateTime]::UtcNow.ToString('o')
+  }
+  $null=Publish-SagiPrematchIntroState -BridgeBaseUrl $ctx.bridge -IntroState $clear
+  return [pscustomobject]@{ok=$true;dryRun=$false;command='SAGI.PREMATCH.FULL_INTRO';projectId=$ctx.projectId;steps=$steps.Count;durationMs=$totalMs;sessionId=$session}
+}
+
+
 function Invoke-SagiGoalPlayerCard {
   [CmdletBinding()]
   param(
@@ -2071,4 +2411,4 @@ function Invoke-SagiSemanticCommand {
   }
 }
 
-Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayLatestPlay,Invoke-SagiReplayGenerate,Invoke-SagiReplayCaptureHighlight,Invoke-SagiReplayAbort,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiLatestRefereeReplay,Invoke-SagiHighlightsPlay,Invoke-SagiMatchQuickControl,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiPenaltyControl,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
+Export-ModuleMember -Function Get-SagiGoalConfig,Resolve-SagiBridge,Get-SagiMatchday,Set-SagiGoalFact,New-SagiGoalEvent,Get-SagiClockSeconds,Get-SagiActiveMatchProject,Get-SagiProjectRoster,Invoke-SagiGoalPlayerCard,Invoke-SagiDisciplineEvent,Invoke-SagiSubstitutionEvent,Invoke-SagiMatchStateEvent,Invoke-SagiPeriodNext,Invoke-SagiClockControl,Invoke-SagiReplayLatestPlay,Invoke-SagiReplayGenerate,Invoke-SagiReplayCaptureHighlight,Invoke-SagiReplayAbort,Invoke-SagiReplayAddHighlight,Invoke-SagiRefereeReplayMark,Invoke-SagiRefereeReplayPlay,Invoke-SagiLatestRefereeReplay,Invoke-SagiHighlightsPlay,Invoke-SagiMatchQuickControl,Invoke-SagiScoreCorrection,Invoke-SagiUndoLastEvent,Invoke-SagiPenaltyControl,Invoke-SagiPrematchFullIntro,Invoke-SagiGoalMacro,Invoke-SagiSemanticCommand
