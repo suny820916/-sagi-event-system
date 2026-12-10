@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>SAGI UTC V2.1.1 DEV · 点球版</title>
+<title>SAGI UTC V2.2 FAST TEST · 点球版</title>
 <style>
 :root{--bg:#090909;--p:#121212;--p2:#171717;--l:#2a2a2a;--t:#f5f5f2;--m:#8c8c8c;--g:#d8bd72;--ok:#69c894;--bad:#dc7777;--blue:#78bfff;--yellow:#e0bf46;--red:#ef6767}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -329,7 +329,8 @@ async function execute(command,payload={}){
   const t=Date.now();
   try{
     const d=await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,...payload})});
-    setStatus('完成 · '+command+' · '+(Date.now()-t)+'ms');
+    const total=Date.now()-t,server=Number(d.utcElapsedMs);
+    setStatus('完成 · '+command+' · '+total+'ms'+(Number.isFinite(server)?(' · UTC '+server+'ms'):''));
     return d;
   }catch(e){setStatus('执行失败 · '+e.message,true);return null}
   finally{setBusy(false);setTimeout(refresh,180)}
@@ -339,7 +340,8 @@ async function fireFast(command,payload={}){
   try{
     setStatus('紧急执行 · '+command+' …');
     const d=await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,...payload})});
-    setStatus('完成 · '+command+' · '+(Date.now()-t)+'ms');
+    const total=Date.now()-t,server=Number(d.utcElapsedMs);
+    setStatus('完成 · '+command+' · '+total+'ms'+(Number.isFinite(server)?(' · UTC '+server+'ms'):''));
     setTimeout(refresh,120);
     return d
   }catch(e){setStatus('执行失败 · '+e.message,true);return null}
@@ -573,7 +575,7 @@ async function refresh(){
     if(!busy)setStatus(ok?'MATCH ENGINE 就绪':'部分设备未连接',!ok)
   }catch(e){q('#healthDot').classList.remove('ok');q('#healthText').textContent='离线';setStatus(e.message,true)}
 }
-refresh();refreshGoalPlayers('HOME');refreshEventPlayers('HOME');refreshSubPlayers('HOME');setInterval(refresh,1500);
+refresh();refreshGoalPlayers('HOME');refreshEventPlayers('HOME');refreshSubPlayers('HOME');setInterval(refresh,2000);
 </script>
 </body>
 </html>
