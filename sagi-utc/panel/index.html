@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>SAGI UTC V2.1 DEV · 点球版</title>
+<title>SAGI UTC V2.1.1 DEV · 点球版</title>
 <style>
 :root{--bg:#090909;--p:#121212;--p2:#171717;--l:#2a2a2a;--t:#f5f5f2;--m:#8c8c8c;--g:#d8bd72;--ok:#69c894;--bad:#dc7777;--blue:#78bfff;--yellow:#e0bf46;--red:#ef6767}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -429,7 +429,10 @@ q('#penHomeGoal').onclick=()=>execute('SAGI.PENALTY.HOME.GOAL');
 q('#penHomeMiss').onclick=()=>execute('SAGI.PENALTY.HOME.MISS');
 q('#penAwayGoal').onclick=()=>execute('SAGI.PENALTY.AWAY.GOAL');
 q('#penAwayMiss').onclick=()=>execute('SAGI.PENALTY.AWAY.MISS');
-q('#penaltyToggle').onclick=()=>execute('SAGI.PENALTY.TOGGLE');
+q('#penaltyToggle').onclick=()=>{
+  const visible=!!(lastStatus&&lastStatus.penaltyVisible);
+  execute(visible?'SAGI.PENALTY.HIDE':'SAGI.PENALTY.SHOW');
+};
 q('#penaltyUndo').onclick=()=>execute('SAGI.PENALTY.UNDO');
 q('#penaltyReset').onclick=()=>{
   const first=q('#penaltyFirst').value==='AWAY'?'AWAY':'HOME';
