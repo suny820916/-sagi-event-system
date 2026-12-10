@@ -49,7 +49,7 @@ $urlFile=Join-Path $root '手机地址.txt'
 try{Set-Clipboard -Value $phoneUrl}catch{}
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host ' SAGI UTC V2.0 · PHONE CONTROL PANEL' -ForegroundColor Cyan
+Write-Host ' SAGI UTC V2.2 FAST · PHONE CONTROL PANEL' -ForegroundColor Cyan
 Write-Host '============================================================' -ForegroundColor Cyan
 Write-Host ('Local : '+$localUrl) -ForegroundColor Green
 Write-Host ('Phone : '+$phoneUrl) -ForegroundColor Green
@@ -57,6 +57,28 @@ Write-Host ('Phone URL saved to: '+$urlFile) -ForegroundColor Cyan
 Write-Host 'Phone URL copied to Windows clipboard when available.' -ForegroundColor Cyan
 Write-Host 'Keep this window open. Ctrl+C stops UTC.' -ForegroundColor Yellow
 Write-Host ''
+
+function Test-SagiFastTcp {
+  param(
+    [Parameter(Mandatory=$true)][string]$ServerName,
+    [Parameter(Mandatory=$true)][int]$EndpointPort,
+    [int]$TimeoutMs=180
+  )
+  $tcp=$null
+  try{
+    $tcp=[System.Net.Sockets.TcpClient]::new()
+    $task=$tcp.ConnectAsync($ServerName,$EndpointPort)
+    if($task.Wait([Math]::Max(50,$TimeoutMs)) -and $tcp.Connected){return $true}
+  }catch{}finally{
+    try{if($null -ne $tcp){$tcp.Close()}}catch{}
+  }
+  return $false
+}
+
+$utcHealthCheckedAt=[DateTime]::MinValue
+$utcHealthCompanionOk=$false
+$utcHealthVmixOk=$false
+$utcHealthTtlMs=5000
 
 try{
   while($true){
@@ -98,27 +120,24 @@ try{
           $bridge=Resolve-SagiBridge -Config $goal
           $state=Get-SagiMatchday -BridgeBaseUrl $bridge
           # Lightweight status only: do NOT download the full vMix /api XML on every poll.
-          $companionOk=$false
-          $vmixOk=$false
-          try{
-            $cr=Invoke-WebRequest -UseBasicParsing -Uri (($companion.companionBaseUrl.TrimEnd('/'))+'/api/connections') -Method GET -TimeoutSec 2
-            $connections=@($cr.Content|ConvertFrom-Json)
-            $companionOk=$true
-            foreach($cx in $connections){
-              $mid=([string]$cx.moduleId).ToLowerInvariant()
-              $lbl=([string]$cx.label).ToLowerInvariant()
-              if($mid.Contains('vmix') -or $lbl.Contains('vmix')){
-                if([bool]$cx.enabled -and ((([string]$cx.status.level).ToLowerInvariant() -eq 'ok') -or ((([string]$cx.status.category).ToLowerInvariant() -eq 'good')))){$vmixOk=$true}
-              }
-            }
-          }catch{}
-          if(-not $vmixOk){
+          # V2.2 FAST: status polling must never hold the single UTC request lane for seconds.
+          # Health is informational only, so use short TCP probes and cache for 5 seconds.
+          $companionOk=$utcHealthCompanionOk
+          $vmixOk=$utcHealthVmixOk
+          if((([DateTime]::UtcNow-$utcHealthCheckedAt).TotalMilliseconds) -ge $utcHealthTtlMs){
+            $nextCompanionOk=$false
+            $nextVmixOk=$false
             try{
-              $tcp=[System.Net.Sockets.TcpClient]::new()
-              $task=$tcp.ConnectAsync('127.0.0.1',8088)
-              if($task.Wait(500) -and $tcp.Connected){$vmixOk=$true}
-              $tcp.Close()
+              $cu=[Uri]([string]$companion.companionBaseUrl)
+              $cp=if($cu.IsDefaultPort){if($cu.Scheme -eq 'https'){443}else{80}}else{$cu.Port}
+              $nextCompanionOk=Test-SagiFastTcp -ServerName $cu.Host -EndpointPort $cp -TimeoutMs 180
             }catch{}
+            $nextVmixOk=Test-SagiFastTcp -ServerName '127.0.0.1' -EndpointPort 8088 -TimeoutMs 180
+            $utcHealthCompanionOk=$nextCompanionOk
+            $utcHealthVmixOk=$nextVmixOk
+            $utcHealthCheckedAt=[DateTime]::UtcNow
+            $companionOk=$utcHealthCompanionOk
+            $vmixOk=$utcHealthVmixOk
           }
           $homeName=if($state.home){[string]$state.home}elseif($state.homeShort){[string]$state.homeShort}else{'HOME'}
           $awayName=if($state.away){[string]$state.away}elseif($state.awayShort){[string]$state.awayShort}else{'AWAY'}
@@ -239,6 +258,7 @@ try{
 
       if($method -eq 'POST' -and $path -eq '/api/command'){
         try{
+          $commandSw=[Diagnostics.Stopwatch]::StartNew()
           $req=$body|ConvertFrom-Json
           $command=[string]$req.command
           $allowed=@(
@@ -269,6 +289,8 @@ try{
             $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion -Payload $req
           }
           if(-not $result.ok){throw $result.error}
+          $commandSw.Stop()
+          try{$result|Add-Member -NotePropertyName utcElapsedMs -NotePropertyValue ([int]$commandSw.ElapsedMilliseconds) -Force}catch{}
           Send-Response $stream 200 'application/json' (Json $result)
         }catch{
           Send-Response $stream 500 'application/json' (Json ([pscustomobject]@{ok=$false;error=$_.Exception.Message}))
