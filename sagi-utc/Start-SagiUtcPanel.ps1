@@ -262,6 +262,7 @@ try{
           $req=$body|ConvertFrom-Json
           $command=[string]$req.command
           $allowed=@(
+            'SAGI.PREMATCH.FULL_INTRO',
             'SAGI.GOAL.REPLAY.HOME','SAGI.GOAL.REPLAY.AWAY',
             'SAGI.GOAL.CARD.HOME','SAGI.GOAL.CARD.AWAY',
             'SAGI.EVENT.YELLOW.HOME','SAGI.EVENT.YELLOW.AWAY',
@@ -283,7 +284,33 @@ try{
           if(-not ($allowed -contains $command)){throw 'Unsupported UTC command.'}
 
           $deviceCommands=@('SAGI.CAM.1','SAGI.CAM.2','SAGI.CAM.3','SAGI.REPLAY.PLAY','SAGI.REPLAY.RETURN')
-          if($deviceCommands -contains $command){
+          if($command -eq 'SAGI.PREMATCH.FULL_INTRO'){
+            $introScript=Join-Path $root 'Invoke-SagiPrematchIntro.ps1'
+            if(-not (Test-Path -LiteralPath $introScript)){throw 'Prematch intro runner is missing.'}
+            $introLock=Join-Path $root 'prematch-intro-running.lock'
+            if(Test-Path -LiteralPath $introLock){
+              $age=999
+              try{$age=([DateTime]::UtcNow-(Get-Item -LiteralPath $introLock).LastWriteTimeUtc).TotalSeconds}catch{}
+              if($age -lt 90){throw 'Prematch intro is already running.'}
+              try{Remove-Item -LiteralPath $introLock -Force -ErrorAction SilentlyContinue}catch{}
+            }
+            [IO.File]::WriteAllText(
+              $introLock,
+              ([pscustomobject]@{status='launching';startedAt=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json -Compress),
+              [Text.Encoding]::UTF8
+            )
+            try{
+              $argLine='-NoLogo -NoProfile -ExecutionPolicy Bypass -File "'+$introScript+'" -Root "'+$root+'"'
+              $proc=Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -WindowStyle Hidden -PassThru
+              $result=[pscustomobject]@{
+                ok=$true;command='SAGI.PREMATCH.FULL_INTRO';started=$true;pid=$proc.Id;
+                note='Prematch full intro started in background.'
+              }
+            }catch{
+              try{Remove-Item -LiteralPath $introLock -Force -ErrorAction SilentlyContinue}catch{}
+              throw
+            }
+          }elseif($deviceCommands -contains $command){
             $result=Invoke-SagiCommand -Config $companion -Command $command
           }else{
             $result=Invoke-SagiSemanticCommand -Command $command -GoalConfig $goal -CompanionConfig $companion -Payload $req
