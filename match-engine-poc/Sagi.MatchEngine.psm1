@@ -1336,7 +1336,7 @@ function Invoke-SagiPenaltyControl {
   param(
     [Parameter(Mandatory=$true)]$GoalConfig,
     [Parameter(Mandatory=$true)]
-    [ValidateSet('START','HOME_GOAL','HOME_MISS','AWAY_GOAL','AWAY_MISS','UNDO','TOGGLE','RESET')]
+    [ValidateSet('START','HOME_GOAL','HOME_MISS','AWAY_GOAL','AWAY_MISS','UNDO','SHOW','HIDE','TOGGLE','RESET')]
     [string]$Action,
     [ValidateSet('HOME','AWAY')][string]$FirstSide='HOME',
     [ValidateSet(3,5)][int]$Rounds=5,
@@ -1406,9 +1406,16 @@ function Invoke-SagiPenaltyControl {
       $p=Update-SagiPenaltyEvaluation -Penalty $p
       $visible=$true
     }
-    elseif($Action -eq 'TOGGLE'){
-      if(-not [bool]$p.started -and @($p.history).Count -eq 0){throw 'Start penalty shootout before toggling its scoreboard.'}
-      $visible=-not $visible
+    elseif($Action -in @('SHOW','HIDE','TOGGLE')){
+      if(-not [bool]$p.started -and @($p.history).Count -eq 0){throw 'Start penalty shootout before changing its scoreboard visibility.'}
+      if($Action -eq 'SHOW'){
+        Set-SagiProperty -Object $p -Name 'started' -Value $true
+        $visible=$true
+      }elseif($Action -eq 'HIDE'){
+        $visible=$false
+      }else{
+        $visible=-not $visible
+      }
     }
     elseif($Action -eq 'UNDO'){
       $hist=@($p.history)
@@ -1446,6 +1453,25 @@ function Invoke-SagiPenaltyControl {
 
     $next=Set-SagiPenaltyOnState -State $fresh -Penalty $p -Visible:$visible
     $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $next
+
+    # V2.1.1 safety: SHOW/HIDE are explicit and verified after publish.
+    # If another live UI briefly republishes an older visibility value, force the requested state once more.
+    if($Action -in @('SHOW','HIDE')){
+      $targetVisible=($Action -eq 'SHOW')
+      try{
+        Start-Sleep -Milliseconds 120
+        $check=Get-SagiMatchday -BridgeBaseUrl $bridge
+        $actual=$false
+        try{$actual=[bool]$check.simplePenalty.visible}catch{}
+        if($actual -ne $targetVisible){
+          $checkPenalty=Get-SagiPenaltyState -State $check
+          if($targetVisible){Set-SagiProperty -Object $checkPenalty -Name 'started' -Value $true}
+          $retry=Set-SagiPenaltyOnState -State $check -Penalty $checkPenalty -Visible:$targetVisible
+          $ack=Publish-SagiMatchday -BridgeBaseUrl $bridge -State $retry
+        }
+      }catch{}
+    }
+
     $st=Get-SagiPenaltyStats -Penalty $p
     return [pscustomobject]@{
       ok=$true;dryRun=$false;command=('SAGI.PENALTY.'+$Action);
@@ -1966,6 +1992,8 @@ function Invoke-SagiSemanticCommand {
     'SAGI.PENALTY.AWAY.GOAL' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action AWAY_GOAL -DryRun:$DryRun }
     'SAGI.PENALTY.AWAY.MISS' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action AWAY_MISS -DryRun:$DryRun }
     'SAGI.PENALTY.UNDO' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action UNDO -DryRun:$DryRun }
+    'SAGI.PENALTY.SHOW' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action SHOW -DryRun:$DryRun }
+    'SAGI.PENALTY.HIDE' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action HIDE -DryRun:$DryRun }
     'SAGI.PENALTY.TOGGLE' { return Invoke-SagiPenaltyControl -GoalConfig $GoalConfig -Action TOGGLE -DryRun:$DryRun }
     'SAGI.PENALTY.RESET' {
       $first='HOME';$rounds=5
