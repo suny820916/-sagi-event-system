@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
         updateSmartIsland();
 
         adot.setOnClickListener(v -> toggleQuickPanel());
+        smartIsland.setOnClickListener(v -> openSearch());
         findViewById(R.id.cameraButton).setOnClickListener(v -> openCamera());
         findViewById(R.id.preMatchButton).setOnClickListener(v -> openUrl(PREMATCH_URL));
         findViewById(R.id.musicButton).setOnClickListener(v -> openMusic());
@@ -334,6 +335,15 @@ public class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         );
+    }
+
+    private void openSearch() {
+        try {
+            hideQuickPanel(false);
+            startActivity(new Intent(this, SearchActivity.class));
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        } catch (Exception ignored) {
+        }
     }
 
     private void openAppDrawer() {
