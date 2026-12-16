@@ -1,256 +1,211 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingStart="24dp"
+    android:paddingTop="34dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="34dp"
+    android:background="@drawable/home_overlay">
 
-    <View
+    <TextView
+        android:id="@+id/timeClock"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/home_overlay" />
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:text="03:25"
+        android:textColor="#F8F7F2"
+        android:textSize="76sp"
+        android:textStyle="bold"
+        android:fontFamily="sans-serif-rounded"
+        android:letterSpacing="-0.035" />
+
+    <TextView
+        android:id="@+id/dateText"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:text="TODAY · 12月17日 · 周四"
+        android:textColor="#B8FFFFFF"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.08" />
+
+    <TextView
+        android:id="@+id/smartIsland"
+        android:layout_width="238dp"
+        android:layout_height="38dp"
+        android:layout_marginTop="13dp"
+        android:background="@drawable/smart_island_bg"
+        android:gravity="center"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="SAGI HOME · READY"
+        android:textColor="#E8FFFFFF"
+        android:textSize="10.5sp"
+        android:textStyle="bold"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.055" />
+
+    <Space
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ImageView
+        android:id="@+id/adot"
+        android:layout_width="82dp"
+        android:layout_height="82dp"
+        android:padding="3dp"
+        android:src="@drawable/ic_sagi"
+        android:scaleType="fitCenter"
+        android:contentDescription="A·DOT"
+        android:clickable="true"
+        android:focusable="true" />
 
     <LinearLayout
+        android:id="@+id/quickPanel"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center_horizontal"
-        android:paddingStart="22dp"
-        android:paddingEnd="22dp"
-        android:paddingTop="62dp"
-        android:paddingBottom="38dp">
+        android:layout_height="54dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/quick_panel_bg"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:padding="5dp"
+        android:visibility="gone">
 
         <TextView
-            android:id="@+id/time_clock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="09:41"
-            android:textColor="#FFFFFFFF"
-            android:textSize="84sp"
-            android:textStyle="bold"
-            android:fontFamily="sans-serif-rounded"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.035"
-            android:gravity="center" />
+            android:id="@+id/cameraButton"
+            style="@style/QuickItem"
+            android:text="相机" />
 
         <TextView
-            android:id="@+id/date_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="TODAY · 12月17日"
-            android:textColor="#BFFFFFFF"
-            android:textSize="13sp"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.08" />
+            android:id="@+id/preMatchButton"
+            style="@style/QuickItem"
+            android:text="赛前" />
 
         <TextView
-            android:id="@+id/smart_island"
-            android:layout_width="260dp"
-            android:layout_height="44dp"
-            android:layout_marginTop="20dp"
-            android:background="@drawable/smart_island_bg"
-            android:gravity="center"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="SAGI HOME · READY"
-            android:textColor="#F2FFFFFF"
-            android:textSize="12sp"
-            android:fontFamily="sans-serif-medium"
-            android:ellipsize="end"
-            android:maxLines="1" />
+            android:id="@+id/musicButton"
+            style="@style/QuickItem"
+            android:text="音乐" />
 
-        <Space
-            android:layout_width="1dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <ImageView
-            android:id="@+id/adot"
-            android:layout_width="92dp"
-            android:layout_height="92dp"
-            android:src="@drawable/ic_sagi"
-            android:contentDescription="A·DOT"
-            android:padding="4dp"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <LinearLayout
-            android:id="@+id/quick_panel"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal"
-            android:gravity="center"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/btn_camera"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/glass_button"
-                android:gravity="center"
-                android:text="相机"
-                android:textColor="#FFFFFFFF"
-                android:textSize="12sp"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/btn_prematch"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_weight="1"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/glass_button"
-                android:gravity="center"
-                android:text="赛前"
-                android:textColor="#FFFFFFFF"
-                android:textSize="12sp"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/btn_music"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="2dp"
-                android:background="@drawable/glass_button"
-                android:gravity="center"
-                android:text="音乐"
-                android:textColor="#FFFFFFFF"
-                android:textSize="12sp"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/btn_n8n"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/glass_button"
-                android:gravity="center"
-                android:text="n8n"
-                android:textColor="#FFFFFFFF"
-                android:textSize="12sp"
-                android:fontFamily="sans-serif-medium" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/training_card"
-            android:layout_width="match_parent"
-            android:layout_height="122dp"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/training_bg"
-            android:orientation="vertical"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingTop="15dp"
-            android:paddingBottom="12dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="TODAY · MOVE"
-                    android:textColor="#88FFFFFF"
-                    android:textSize="10sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.12" />
-
-                <TextView
-                    android:id="@+id/btn_next"
-                    android:layout_width="54dp"
-                    android:layout_height="28dp"
-                    android:background="@drawable/glass_button"
-                    android:gravity="center"
-                    android:text="NEXT"
-                    android:textColor="#D9FFFFFF"
-                    android:textSize="9sp"
-                    android:fontFamily="sans-serif-medium" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/training_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="7dp"
-                android:text="6 × 20 秒快速碎步"
-                android:textColor="#FFFFFFFF"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:fontFamily="sans-serif-rounded"
-                android:maxLines="1"
-                android:ellipsize="end" />
-
-            <TextView
-                android:id="@+id/training_detail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="前脚掌轻触地 · 20秒做 + 20秒休 · 5组"
-                android:textColor="#BFFFFFFF"
-                android:textSize="11sp"
-                android:fontFamily="sans-serif"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal"
-            android:gravity="center">
-
-            <TextView
-                android:id="@+id/appsButton"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/glass_button"
-                android:gravity="center"
-                android:text="APPS"
-                android:textColor="#E6FFFFFF"
-                android:textSize="10sp"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.08" />
-
-            <TextView
-                android:id="@+id/weatherButton"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginStart="5dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/glass_button"
-                android:gravity="center"
-                android:text="天气"
-                android:textColor="#E6FFFFFF"
-                android:textSize="10sp"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/settingsButton"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginStart="5dp"
-                android:background="@drawable/glass_button"
-                android:gravity="center"
-                android:text="设置"
-                android:textColor="#E6FFFFFF"
-                android:textSize="10sp"
-                android:fontFamily="sans-serif-medium" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/n8nButton"
+            style="@style/QuickItem"
+            android:text="n8n" />
     </LinearLayout>
-</FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/trainingCard"
+        android:layout_width="match_parent"
+        android:layout_height="118dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/training_bg"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="30dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="TODAY · MOVE"
+                android:textColor="#9EFFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.12" />
+
+            <TextView
+                android:id="@+id/nextTraining"
+                android:layout_width="58dp"
+                android:layout_height="30dp"
+                android:background="@drawable/mini_button"
+                android:gravity="center"
+                android:text="NEXT"
+                android:textColor="#EFFFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.05" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/trainingTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="3 × 45 秒核心稳定"
+            android:textColor="#F8FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-rounded" />
+
+        <TextView
+            android:id="@+id/trainingDetail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="平板支撑或死虫 · 45秒做 + 30秒休"
+            android:textColor="#AFFFFFFF"
+            android:textSize="11sp"
+            android:fontFamily="sans-serif" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/dock"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/dock_bg"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:padding="5dp">
+
+        <TextView
+            android:id="@+id/appsButton"
+            style="@style/DockItem"
+            android:text="APPS" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="22dp"
+            android:background="#20FFFFFF" />
+
+        <TextView
+            android:id="@+id/weatherButton"
+            style="@style/DockItem"
+            android:text="天气" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="22dp"
+            android:background="#20FFFFFF" />
+
+        <TextView
+            android:id="@+id/settingsButton"
+            style="@style/DockItem"
+            android:text="设置" />
+    </LinearLayout>
+
+</LinearLayout>
