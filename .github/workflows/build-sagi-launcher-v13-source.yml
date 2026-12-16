@@ -21,7 +21,7 @@ jobs:
 
       - name: Restore source bundle
         run: |
-          cat .sagi-v13/source.part0.b64 .sagi-v13/source.part1.b64 > /tmp/sagi-v13.b64
+          sha256sum .sagi-v13/source.part0.b64 .sagi-v13/source.part1.b64\n          cat .sagi-v13/source.part0.b64 .sagi-v13/source.part1.b64 > /tmp/sagi-v13.b64\n          sha256sum /tmp/sagi-v13.b64
           base64 -d /tmp/sagi-v13.b64 > /tmp/sagi-v13.tar.xz
           tar -xJf /tmp/sagi-v13.tar.xz
           test -f SAGI-Launcher-V1.3-Source-Full/android-widget/app/src/main/java/com/sagi/widget/MainActivity.java
