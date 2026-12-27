@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAGI VOICE · 发音质检</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0b0c;--card:#141617;--line:#303435;--fg:#f0f2ef;--sub:#9aa4a4;--red:#ed343d;--green:#91c8a4;--amber:#e9bc74}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg)}main{max-width:1050px;margin:auto;padding:26px 20px 50px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:28px}h1,h2,h3,p{margin:0}header h1{font-size:23px;letter-spacing:-.6px}header h1 span{color:var(--red)}header small{color:var(--sub)}h2{font-size:18px}h3{font-size:15px}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}.panel{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:20px}.panel> *+*{margin-top:14px}.field{display:block;color:var(--sub);font-size:13px}textarea,input,select,button{font:inherit;color:inherit}textarea,select,input[type=number]{width:100%;background:#0d1011;border:1px solid var(--line);border-radius:9px;padding:11px}textarea{min-height:210px;resize:vertical}button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:9px;border:1px solid var(--line);background:#242729;color:var(--fg);padding:9px 14px;cursor:pointer;text-decoration:none}button.primary{background:var(--red);border-color:var(--red);color:white;font-weight:700;width:100%;margin-top:17px}button:disabled{opacity:.45;cursor:not-allowed}input[type=file]{max-width:100%;font-size:13px}input[type=file]::file-selector-button{background:#25292a;color:white;border:0;padding:8px;border-radius:6px;margin-right:8px;cursor:pointer}.small{color:var(--sub);font-size:12px}.rows{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.rows>*{min-width:0}.status{color:var(--sub);font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}.status.error{color:#ff9195}.status.good{color:var(--green)}audio,video{width:100%;max-height:200px}video:empty{display:none}.stat{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:12px}.score{font-size:32px;font-weight:700;line-height:1.1}.warn{color:var(--amber)}.issues{display:flex;flex-direction:column;gap:10px}.issue{border:1px solid var(--line);background:#101213;border-radius:10px;padding:12px;overflow-wrap:anywhere}.issue> *+*{margin-top:7px}.issue .time{color:var(--amber);font-variant-numeric:tabular-nums}.pair{display:grid;grid-template-columns:65px 1fr;gap:4px;font-size:14px}.pair span{color:var(--sub);font-size:12px}.pair b{font-weight:600}.issue button{font-size:13px;min-height:40px}.empty{color:var(--sub);padding:20px 0;text-align:center}.patch{margin-top:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.footer{margin-top:20px}details summary{cursor:pointer;color:var(--sub)}details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px}#progress{height:3px;background:#333;overflow:hidden;border-radius:3px}#progress:before{content:"";display:block;background:var(--red);height:3px;width:35%;animation:progress 1.2s infinite alternate ease-in-out}@keyframes progress{to{transform:translateX(185%)}}[hidden]{display:none!important}
+@media(max-width:720px){main{padding:18px 12px 36px}.layout{grid-template-columns:1fr}.panel{padding:15px}header{margin-bottom:18px}textarea{min-height:150px}.rows button{flex:1}}
+</style></head><body><main>
+<header><div><h1>SAGI VOICE<span> ·</span> 发音质检</h1><small>本机运行 · 原音色不变</small></div><small>QA 1.0</small></header>
+<div class="layout"><section class="panel">
+<h2>原稿与配音</h2>
+<label class="field">解说原稿（可粘贴或导入 SRT）</label>
+<textarea id="reference" placeholder="粘贴完整原稿…"></textarea>
+<label class="field">导入 TXT / SRT <input id="scriptFile" type="file" accept=".txt,.srt,text/plain"></label>
+<label class="field">原始配音 / 成片（≤30 MB，最长10分钟）<input id="mediaFile" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.webm"></label>
+<audio id="player" controls hidden></audio><video id="videoPlayer" controls playsinline hidden></video>
+<label class="field">识别设备<select id="device"><option value="auto">自动 · GPU 优先，CPU 后备</option><option value="cpu">CPU · 兼容模式</option><option value="cuda">NVIDIA GPU · 不回退</option></select></label>
+<p class="small">首次运行需下载识别模型。建议使用无配乐的原始配音；音乐可能降低识别准确度。</p>
+<button class="primary" id="check" disabled>开始自动质检</button>
+<div id="progress" hidden></div><div id="state" class="status" role="status" aria-live="polite">导入原稿与配音后开始。</div>
+</section><section class="panel">
+<div class="stat"><div><h2>质检结果</h2><p class="small" id="engine">等待识别实际音频</p></div><div><div class="score" id="score">—</div><small class="small">文字匹配度</small></div></div>
+<p id="verdict" class="status">未检测</p><div class="issues" id="issues"><p class="empty">检测后显示疑似错读、漏读、多读和低置信度位置。</p></div>
+<details><summary>实际识别文字</summary><pre id="transcript">—</pre></details>
+<div class="rows"><button id="report" disabled>导出质检报告</button><button id="cue" disabled>导出补读任务</button></div>
+<p class="small">识别文字和拼音仅用于筛查。即使 100% 匹配，也不能证明声调、同音字或咬字完全正确。</p>
+</section></div>
+<section class="panel patch">
+<h2>局部补读 · 保留原始音色</h2><p class="small">从上方选择疑似问题，试听并调整替换区间。用原始配音的同一音色重新生成完整短语，再导入补读音频。原文件不会被修改；仅对可解码的音频轨输出 WAV。若原文件含背景音乐，请先使用独立人声轨。</p>
+<div class="two"><label class="field">起点（秒）<input id="start" type="number" min="0" step=".01" value="0"></label><label class="field">终点（秒）<input id="end" type="number" min="0" step=".01" value="0"></label></div>
+<label class="field">同音色补读文件<input id="replacement" type="file" accept="audio/*,.wav,.mp3,.m4a"></label>
+<div class="rows"><button id="previewRange" disabled>试听替换区间</button><button id="patch" disabled>合成补读版 WAV</button><button id="recheck" disabled>使用补读版重新质检</button></div>
+<p id="patchState" class="status" role="status"></p>
+</section><p class="small footer">不使用付费识别 API。初次安装和下载模型需要联网，后续音频识别在本机完成。</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let original=null,current=null,url='',result=null,selected=null,patched=null,active=false,patching=false,stopAt=null;
+const limit=30*1024*1024;
+const activePlayer=()=>$('videoPlayer').hidden?$('player'):$('videoPlayer');
+function status(id,msg,error=false){$(id).textContent=msg;$(id).classList.toggle('error',error)}
+function controls(){
+ $('check').disabled=active||patching||!current||!$('reference').value.trim();
+ $('report').disabled=!result||active||patching;
+ $('cue').disabled=!selected||active||patching;
+ $('previewRange').disabled=!current||active||patching;
+ $('patch').disabled=!current||!$('replacement').files[0]||active||patching;
+ $('recheck').disabled=!patched||active||patching;
+ $('reference').disabled=$('scriptFile').disabled=$('mediaFile').disabled=$('device').disabled=$('replacement').disabled=$('start').disabled=$('end').disabled=active||patching;
+}
+function setSource(file){
+ if(url)URL.revokeObjectURL(url); url=URL.createObjectURL(file);
+ for(const p of [$('player'),$('videoPlayer')]){p.pause();p.removeAttribute('src');p.load();p.hidden=true}
+ const p=file.type.startsWith('video/')||/\.(mp4|webm|mov)$/i.test(file.name||'')? $('videoPlayer'):$('player');
+ p.src=url;p.hidden=false;stopAt=null;
+}
+function reset(){result=null;selected=null;$('score').textContent='—';$('verdict').textContent='未检测';$('engine').textContent='等待识别实际音频';$('transcript').textContent='—';$('issues').replaceChildren(Object.assign(document.createElement('p'),{className:'empty',textContent:'检测后显示疑似问题。'}));controls()}
+$('reference').addEventListener('input',()=>{reset();controls()});
+$('scriptFile').onchange=async()=>{let f=$('scriptFile').files[0];if(f){if(f.size>100000)return status('state','原稿文件过大',true);$('reference').value=await f.text();reset();controls()}};
+$('mediaFile').onchange=()=>{const f=$('mediaFile').files[0];if(!f)return;if(f.size>limit){$('mediaFile').value='';status('state','文件大于 30 MB，请先导出原始配音。',true);return}original=current=f;patched=null;setSource(f);reset();status('state','音频已导入：'+f.name);controls()};
+$('replacement').onchange=controls;
+async function encode(file){return await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onerror=()=>reject(new Error('读取音频失败'));reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(file)})}
+function download(blob,name){const u=URL.createObjectURL(blob);let a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+function node(tag,txt,cls){let el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el}
+function render(r){
+ result=r;selected=null;$('score').textContent=r.match===null?'—':r.match+'%';
+ $('engine').textContent=r.engine+' · '+r.device.toUpperCase()+' · '+r.duration+'s';
+ $('verdict').textContent=r.status==='text_match'?'未发现文字差异；仍须试听核对发音。':'需复核 · '+r.issues.length+' 处疑似问题';
+ $('verdict').className='status '+(r.status==='text_match'?'good':'warn');
+ $('transcript').textContent=r.transcript||'未识别出语音';
+ let list=$('issues');list.replaceChildren();
+ if(!r.issues.length)list.append(node('p','本次未发现文字差异或低置信度词。','empty'));
+ r.issues.forEach((item,i)=>{
+  const box=node('article',undefined,'issue');
+  box.append(node('div',String(i+1).padStart(2,'0')+' · '+item.start.toFixed(2)+'–'+item.end.toFixed(2)+' 秒','time'),node('h3',item.reason));
+  let pair=node('div',undefined,'pair');pair.append(node('span','原稿'),node('b',item.expected||'—'),node('span','识别'),node('b',item.heard||'—'));box.append(pair);
+  if(item.expectedPinyin||item.heardPinyin)box.append(node('p','文字拼音：'+(item.expectedPinyin||'—')+' → '+(item.heardPinyin||'—'),'small'));
+  if(item.context)box.append(node('p','原稿上下文：'+item.context,'small'));
+  let row=node('div',undefined,'rows'),a=node('button','试听'),b=node('button','选为补读区间');
+  a.onclick=()=>playRange(item.start,item.end);b.onclick=()=>{selected=item;$('start').value=item.start;$('end').value=item.end;status('patchState','已选中疑似问题，请试听并调整起止点。');controls();$('start').focus()};
+  row.append(a,b);box.append(row);list.append(box);
+ });controls();
+}
+async function check(){
+ if(active||patching||!current||!$('reference').value.trim())return;
+ if(current.size>limit)return status('state','当前文件超过 30 MB。',true);
+ active=true;reset();controls();$('progress').hidden=false;status('state','正在识别实际音频… 首次下载模型可能需要数分钟。');
+ try{
+  const body={reference:$('reference').value,device:$('device').value,audio:await encode(current)};
+  const r=await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'识别失败');render(data);
+  status('state','质检完成。'+(data.warnings?.length?' GPU 不可用，本次使用 CPU。':''));
+ }catch(e){status('state','未完成质检：'+e.message,true)}
+ finally{active=false;$('progress').hidden=true;controls()}
+}
+$('check').onclick=check;
+function playRange(start,end){const p=activePlayer();if(!(end>start))return status('patchState','请设置有效的试听区间。',true);p.currentTime=Math.max(0,start);stopAt=end;p.play().catch(e=>status('patchState','无法播放：'+e.message,true))}
+for(const p of [$('player'),$('videoPlayer')])p.addEventListener('timeupdate',()=>{if(stopAt!==null&&p.currentTime>=stopAt){p.pause();stopAt=null}});
+$('previewRange').onclick=()=>playRange(+$('start').value,+$('end').value);
+$('report').onclick=()=>result&&download(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),'SAGI_QA_report.json');
+$('cue').onclick=()=>selected&&download(new Blob(['SAGI VOICE 补读任务\n请使用原音色；根据上下文补读完整短语。\n区间：'+$('start').value+'—'+$('end').value+'秒\n原稿：'+(selected.expected||'需人工核对')+'\n上下文：'+(selected.context||'见原稿')+'\n识别结果：'+selected.heard+'\n注意：此处仅为疑似差异，不代表已证实错读。'],{type:'text/plain;charset=utf-8'}),'SAGI_补读任务.txt');
+function wav(channels,sampleRate){
+ const frames=channels[0].length,n=channels.length,size=frames*n*2,ab=new ArrayBuffer(44+size),v=new DataView(ab);
+ const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ str(0,'RIFF');v.setUint32(4,36+size,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,n,true);v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*n*2,true);v.setUint16(32,n*2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,size,true);
+ let pos=44;for(let i=0;i<frames;i++)for(let c=0;c<n;c++){let x=Math.max(-1,Math.min(1,channels[c][i]));v.setInt16(pos,x<0?x*32768:x*32767,true);pos+=2}
+ return new File([ab],'SAGI_QA_补读版.wav',{type:'audio/wav'});
+}
+$('patch').onclick=async()=>{
+ if(active||patching||!current||!$('replacement').files[0])return;
+ const a=+$('start').value,b=+$('end').value,f=$('replacement').files[0],source=current;
+ if(!(a>=0&&b>a)||f.size>limit)return status('patchState','请确认区间和补读文件大小。',true);
+ patching=true;controls();let ctx;
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('此浏览器不支持音频处理');
+  ctx=new C();const src=await ctx.decodeAudioData(await source.arrayBuffer()),rep=await ctx.decodeAudioData(await f.arrayBuffer());
+  if(b>src.duration+.01)throw Error('替换区间超出原音频');
+  const sr=src.sampleRate,first=Math.round(a*sr),last=Math.min(src.length,Math.round(b*sr)),len=last-first;
+  if(len<sr*.02)throw Error('替换区间过短');
+  if(rep.length>len||rep.length<len-sr*.35)throw Error('补读时长需要匹配区间（不得长于区间，最多保留0.35秒尾部空隙）；请调整补读后再试，不会截断语音。');
+  const out=[],fade=Math.min(Math.round(sr*.012),Math.floor(rep.length/2));
+  for(let c=0;c<src.numberOfChannels;c++){
+   let data=new Float32Array(src.getChannelData(c)),r=rep.getChannelData(Math.min(c,rep.numberOfChannels-1));
+   for(let i=0;i<len;i++){let newS=i<rep.length?r[i]:0;
+    let mix=i<fade?i/Math.max(fade,1):i>=len-fade?(len-1-i)/Math.max(fade,1):1;
+    data[first+i]=data[first+i]*(1-mix)+newS*mix;}
+   out.push(data);
+  }
+  patched=wav(out,sr);download(patched,patched.name);status('patchState','补读版已导出，时长保持不变。请使用补读版再次质检。');
+ }catch(e){status('patchState','补读合成失败：'+e.message,true)}
+ finally{if(ctx)await ctx.close().catch(()=>{});patching=false;controls()}
+};
+$('recheck').onclick=()=>{if(patched){current=patched;setSource(current);check()}};
+controls();
+</script></body></html>

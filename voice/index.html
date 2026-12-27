@@ -31,7 +31,7 @@ audio{width:100%;margin-top:12px;display:none}audio.show{display:block}.status{m
 <div class="wrap">
   <div class="top">
     <div class="brand"><b>SAGI VOICE<i>.</i></b><span>独立 AI 配音工作台 · 不属于 SAGI TOOLS</span></div>
-    <span class="ver">STANDALONE R3.1</span>
+    <span class="ver">STANDALONE R3.2 · QA</span>
   </div>
 
   <section class="hero">
@@ -91,6 +91,7 @@ audio{width:100%;margin-top:12px;display:none}audio.show{display:block}.status{m
     <div class="meta" id="meta"></div>
   </section>
 
+  <div class="install"><b>发音质检（电脑本地）</b>：下载配音及原稿后，使用 SAGI VOICE QA 逐句核对，不改变当前生成音色。<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="qaScript" type="button" style="min-height:40px;font-size:12px">下载原稿 TXT</button><a class="btn download" href="https://github.com/suny820916/-sagi-event-system/tree/main/voice/qa" target="_blank" rel="noopener noreferrer" style="min-height:40px;font-size:12px">安装本地质检</a></div></div>
   <div class="install"><b>iPhone 固定到桌面：</b>Safari 打开本页 → 分享 →「添加到主屏幕」。以后直接点 SAGI VOICE 图标，不需要再进入 SAGI TOOLS。</div>
   <div class="foot">SAGI SPORTS · SAGI VOICE · 独立长期入口<br>ARDOR · AFIRE · ALIVE</div>
 </div>
@@ -191,8 +192,9 @@ $('generate').onclick=async()=>{
 };
 $('text').addEventListener('input',()=>{count();save()});
 ['mode','style','quality','speed'].forEach(k=>$(k).addEventListener('change',save));
+$('qaScript').onclick=()=>{const text=$('text').value.trim();if(!text){status('请先粘贴原稿。');return}const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='SAGI_VOICE_原稿.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};
 load();
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=1').catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=2').catch(()=>{}));
 })();
 </script>
 </body>
